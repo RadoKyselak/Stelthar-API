@@ -128,13 +128,17 @@ def _order_fact(doc: dict):
     n = doc.get("executive_order_number")
     signed = doc.get("signing_date") or ""
     official = f"Executive Order {n}, signed by {_signer(doc)} on {_day(signed)}"
-    return fact("FEDERAL REGISTER", f"Executive Order {n}: {(doc.get('title') or '')[:120]}", official,
-                doc.get("html_url") or "https://www.federalregister.gov/presidential-documents/executive-orders",
-                year=int(signed[:4]) if signed[:4].isdigit() else None, record_date=signed,
-                basis="Federal Register, presidential documents",
-                rows=[ex_row(f"Executive Order {n}", doc.get("title") or "", cited=True),
-                      ex_row("Signed", f"{_day(signed)}, by {_signer(doc)}"),
-                      ex_row("Published", _day(doc.get("publication_date")))])
+    dp = fact("FEDERAL REGISTER", f"Executive Order {n}: {(doc.get('title') or '')[:120]}", official,
+              doc.get("html_url") or "https://www.federalregister.gov/presidential-documents/executive-orders",
+              year=int(signed[:4]) if signed[:4].isdigit() else None, record_date=signed,
+              basis="Federal Register, presidential documents",
+              rows=[ex_row(f"Executive Order {n}", doc.get("title") or "", cited=True),
+                    ex_row("Signed", f"{_day(signed)}, by {_signer(doc)}"),
+                    ex_row("Published", _day(doc.get("publication_date")))])
+    from services import charts
+    dp.extra["chart"] = charts.document("Federal Register \u00b7 Presidential documents", f"Executive Order {n}",
+                                        doc.get("title") or "", f"Signed {_day(signed)} by {_signer(doc)}")
+    return dp
 
 
 # ------------------------------------------------------------------ executive orders
@@ -382,6 +386,9 @@ async def _rule(text: str) -> Optional[Verdict]:
                     ex_row("Effective", _day(hit.get("effective_on")) if hit.get("effective_on") else ""),
                     ex_row("Summary", (hit.get("abstract") or "")[:400])],
               note=PUBLISHED_ONLY)
+    from services import charts
+    dp.extra["chart"] = charts.document("Federal Register", (hit.get("action") or what.capitalize())[:60],
+                                        hit.get("title") or "", f"Published {_day(pub)}")
     caveats = [PUBLISHED_ONLY]
     if r.ban:
         caveats.insert(0, "Matched by the rule's title; read its summary for exactly what it bans and when.")

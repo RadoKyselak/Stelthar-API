@@ -510,6 +510,10 @@ async def _indication(r: Read, name: str) -> Optional[Verdict]:
     dp = fact("FDA", f"{name}: approved uses (label)", shown, url,
               basis="FDA-approved prescribing label, Indications and Usage",
               rows=[ex_row("Indications and usage", shown, cited=True)])
+    from services import charts
+    listed = _short_indications(_indication_text(labs[:1]))
+    dp.extra["chart"] = charts.label(str(name), "FDA-approved prescribing label",
+                                     [shown if found else listed], [] if found else [str(r.indication)])
     caveats = []
     if not found and terms and gen:
         extra = "(" + " OR ".join(f"indications_and_usage:{openfda._quote(t)}" for t in terms[:4]) + ")"

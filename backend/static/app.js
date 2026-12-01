@@ -67,6 +67,7 @@
     // The full check for one claim of a passage, asked for by the reader.
     onDeeper: (claim) => postJSON("/v2/verify", { claim }),
     onEdit: () => { q.focus(); q.select(); },
+    onChoose: (s) => { q.value = s; syncButton(); check(s); },
   };
 
   async function check(text) {
@@ -99,9 +100,9 @@
     try {
       const r = await postJSON("/v2/lookup", { query: text.slice(0, 200), deep: !!deep });
       if (mine !== ticket) return;
-      out.replaceChildren(V.renderLookup(r, {
-        onSuggest: (s) => { q.value = s; syncButton(); find(s, true); },
-      }));
+      out.replaceChildren(r && r.check
+        ? V.render(r.check, { onChoose: (s) => { q.value = s; syncButton(); find(s, true); } })
+        : V.renderLookup(r, { onSuggest: (s) => { q.value = s; syncButton(); find(s, true); } }));
       if (r.ok) remember(text);
     } catch (e) {
       if (mine === ticket) out.replaceChildren(V.error(e.message, { onRetry: () => find(text, deep) }));

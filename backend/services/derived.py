@@ -27,7 +27,7 @@ from typing import List, Optional, Tuple
 
 import httpx
 
-from claims.verdict import (CONTRADICTED, HIGH, MEDIUM, MISLEADING, MOSTLY_ACCURATE, SUPPORTED,
+from claims.verdict import (CONTRADICTED, HIGH, MEDIUM, MISLEADING, MOSTLY_ACCURATE, NO_VERDICT, SUPPORTED,
                             Verdict)
 from config import logger
 from evidence.cache import cached
@@ -239,7 +239,7 @@ def _datapoint(s: Series, d: date, value: float, raw: str, excerpt, *, metric: s
     source = "FRED"
     if vintage:
         url = f"https://alfred.stlouisfed.org/series?seid={s.sid}"
-    if s.sid.startswith("CUUR"):  # read from the BLS API itself
+    if s.sid.startswith(("CUUR", "APU")):  # read from the BLS API itself
         url, source = f"https://data.bls.gov/timeseries/{s.sid}", "BLS"
     return Datapoint(
         quantity=Quantity(magnitude=value, family=s.family if s.family != INDEX else PERCENT, raw=raw),
@@ -390,6 +390,8 @@ async def _change_since(text: str) -> Optional[Verdict]:
     m = _SINCE_RE.search(text)
     if not m or _topic(text) not in ("prices", "inflation") or not _RISE_RE.search(text):
         return None
+    if _priced_item(text) is not None:
+        return None     # "egg prices": one item's price, not consumer prices overall
     pct = _PCT_RE.search(text)
     if not pct:
         return None
@@ -452,6 +454,217 @@ async def op_change_since(topic: str, base: date, claimed: float, comp: str = "e
     if not right and comp == "equals" and abs(change - claimed) <= abs(claimed) * 0.15:
         outcome = MOSTLY_ACCURATE
     return _verdict(outcome, head, f"{phrase}{claimed:g}%", f"{change:.1f}%", [dp], comparator=comp)
+
+
+# "Egg prices are up 50% from a year ago", "gas prices fell 10% since
+# January 2025": one item's BLS average price, latest month against the
+# month the claim counts from.
+_YEAR_AGO_RE = re.compile(r"\b(?:since|from|over|in|compared (?:to|with))\s+(?:a year ago|last year|the (?:past|last) year|"
+                          r"the (?:past|last) 12 months|this time last year)\b|\b(?:in|over) (?:a|one) year\b|"
+                          r"\byear[- ]over[- ]year\b", re.I)
+_FALL_RE = re.compile(r"\b(down|fell|fallen|dropped|declined|decreased|lower|cheaper|plunged|tumbled)\b", re.I)
+
+
+def _priced_item(text: str):
+    """The one item whose BLS average price a claim names ("egg prices"), or None."""
+    from claims.metrics import match_metrics
+    items = [m for m in match_metrics(text) if (m.series_id or "").startswith("APU")]
+    return items[0] if items else None
+
+
+async def _item_change(text: str, parsed=None) -> Optional[Verdict]:
+    spec = _priced_item(text)
+    if spec is None:
+        return None
+    pct = _PCT_RE.search(text)
+    if not pct:
+        return None
+    fell = bool(_FALL_RE.search(text))
+    if not fell and not _RISE_RE.search(text):
+        return None
+    since = _SINCE_RE.search(text)
+    year_ago = _YEAR_AGO_RE.search(text)
+    if not since and not year_ago:
+        return None
+    now = datetime.now(timezone.utc).date()
+    rows = await _bls_monthly(spec.series_id, (int(since.group(2)) if since else now.year - 2), now.year)
+    if len(rows) < 13:
+        return None
+    d1, v1 = rows[-1]
+    if since:
+        base = date(int(since.group(2)), _month_of(since.group(1)) if since.group(1) else 1, 1)
+        older = [r for r in rows if r[0] == base]
+        how = f"since {_when(base, 'M')}"
+    else:
+        base = date(d1.year - 1, d1.month, 1)
+        # A month BLS did not publish (October 2025, in the shutdown): the
+        # nearest earlier month, up to two back, named in the answer.
+        floor = date(base.year - (1 if base.month <= 2 else 0), (base.month - 3) % 12 + 1, 1)
+        older = [r for r in rows if floor <= r[0] <= base][-1:]
+        how = "over the past year"
+    if not older or older[0][1] == 0:
+        return None
+    d0, v0 = older[0]
+    change = (v1 / v0 - 1) * 100
+    claimed = float(pct.group(1)) * (-1 if fell else 1)
+    # "over the past year" names the period; it is not "over 20%".
+    comp = _comparator(_YEAR_AGO_RE.sub(" ", _SINCE_RE.sub(" ", text)))
+    if fell and comp != "equals":
+        comp = {"greater than": "less than", "less than": "greater than"}[comp]   # "down more than 10%"
+    if comp == "greater than":
+        right = change > claimed
+    elif comp == "less than":
+        right = change < claimed
+    else:
+        right = abs(change - claimed) <= max(1.0, abs(claimed) * 0.05)
+    item = spec.label[0].lower() + spec.label[1:]
+    series = Series(spec.series_id, "M", USD, spec.label, _BLS, "dollars, U.S. city average")
+    shown = [ex_row(_when(d0, "M"), f"${v0:,.3f}"), ex_row(_when(d1, "M"), f"${v1:,.3f}", cited=True)]
+    dp = _datapoint(series, d1, change, f"{change:.1f}",
+                    make_excerpt(shown, units=series.units,
+                                 note=f"Change: {v1:,.3f} / {v0:,.3f} - 1 = {change:.1f}%."),
+                    metric=f"change:{spec.series_id}", label=f"Change in the {item}",
+                    basis=f"{_when(d0, 'M')} to {_when(d1, 'M')}")
+    dp = replace(dp, quantity=Quantity(magnitude=change, family=PERCENT, raw=f"{change:.1f}"))
+    from services import charts
+    dp.extra["chart"] = charts.trend(
+        rows, spec.label, USD, "BLS", last=40,
+        marks=[(d0, f"{d0:%b %Y} \u00b7 ${v0:,.2f}", "dot"), (d1, f"{d1:%b %Y} \u00b7 ${v1:,.2f}", "mark")],
+        delta=(f"{'+' if change >= 0 else '\u2212'}{abs(change):.1f}%",
+               f"the claim said {'\u2212' if fell else '+'}{abs(float(pct.group(1))):g}%"))
+    bound = {"greater than": "more than ", "less than": "less than "}.get(comp, "")
+    if fell and bound:
+        bound = {"more than ": "less than ", "less than ": "more than "}[bound]   # back to the claim's words
+    said = f"{'down' if fell else 'up'} {bound}{abs(claimed):g}%"
+    head = (f"Claim says {said} {how}. BLS's {item} went from ${v0:,.2f} in {_when(d0, 'M')} to "
+            f"${v1:,.2f} in {_when(d1, 'M')}: {'up' if change >= 0 else 'down'} {abs(change):.1f}%.")
+    outcome = SUPPORTED if right else CONTRADICTED
+    if not right and comp == "equals" and abs(change - claimed) <= abs(claimed) * 0.15 \
+            and (change >= 0) == (claimed >= 0):
+        outcome = MOSTLY_ACCURATE
+    return _verdict(outcome, head, said, f"{change:+.1f}%", [dp], comparator=comp)
+
+
+# "Biden created 15 million jobs", "16 million jobs were added under Biden":
+# the change in nonfarm payrolls from the month a term began to the month it
+# ended (or the newest month, for a sitting president).
+_TERM = {"biden": ((2021, 2025),), "obama": ((2009, 2017),), "bush": ((2001, 2009),), "clinton": ((1993, 2001),),
+         "reagan": ((1981, 1989),), "trump": ((2017, 2021), (2025, None))}
+_JOBS_BY = re.compile(
+    r"\b(?P<who>biden|trump|obama|bush|clinton|reagan)\b[^.;]{0,60}?\b(?P<verb>created|added|gained|lost|"
+    r"produced|generated)\s+(?P<hedge>about|nearly|almost|roughly|around|more than|over|at least|fewer than|"
+    r"less than|under)?\s*(?P<n>\d[\d,.]*)\s*(?P<scale>million|thousand|k|m)?\s+(?:new\s+|net\s+)?jobs\b"
+    r"|\b(?P<hedge2>about|nearly|almost|roughly|around|more than|over|at least|fewer than|less than|under)?\s*"
+    r"(?P<n2>\d[\d,.]*)\s*(?P<scale2>million|thousand|k|m)?\s+(?:new\s+|net\s+)?jobs\s+(?:were\s+|was\s+)?"
+    r"(?P<verb2>created|added|gained|lost)\s+(?:under|during|by)\s+(?:president\s+)?"
+    r"(?P<who2>biden|trump|obama|bush|clinton|reagan)\b", re.I)
+
+
+_JOBS_ASKED = re.compile(r"\bjobs\b.{0,40}?\b(?:under|during|by)\s+(?:president\s+)?(biden|trump|obama|bush|clinton|reagan)\b"
+                         r"|\b(biden|trump|obama|bush|clinton|reagan)\b.{0,30}?\b(?:creat|add)\w*\b.{0,20}?\bjobs\b", re.I)
+
+
+async def _jobs_in_term(text: str) -> Optional[Verdict]:
+    m = _JOBS_BY.search(text)
+    asked = None if m else _JOBS_ASKED.search(text)
+    if asked and not re.search(r"\d", text):
+        return await _jobs_asked((asked.group(1) or asked.group(2)).lower())
+    if not m or re.search(r"\b(?:19|20)\d\d\b|\bsince\b|\bmonth\b|\bquarter\b|\blast year\b|\bthis year\b",
+                          text, re.I):
+        return None             # a period is named: the ordinary jobs check reads it
+    who = (m.group("who") or m.group("who2")).lower()
+    verb = (m.group("verb") or m.group("verb2")).lower()
+    hedge = (m.group("hedge") or m.group("hedge2") or "").lower()
+    scale = (m.group("scale") or m.group("scale2") or "").lower()
+    try:
+        n = float((m.group("n") or m.group("n2")).replace(",", ""))
+    except ValueError:
+        return None
+    claimed = n * {"million": 1e6, "m": 1e6, "thousand": 1e3, "k": 1e3}.get(scale, 1.0)
+    if verb == "lost":
+        claimed = -claimed
+    if abs(claimed) < 1e5:
+        return None
+    best = None
+    for start_year, end_year in _TERM[who]:
+        start = date(start_year, 1, 1)
+        # Four years either side as well, so the term can be seen in its setting.
+        wide = await _rows(PAYEMS, date(start_year - 4, 1, 1), date(end_year + 4, 1, 31) if end_year else None)
+        rows = [r for r in wide if r[0] >= start and (end_year is None or r[0] <= date(end_year, 1, 31))]
+        if len(rows) < 2 or rows[0][0] != start:
+            continue
+        (d0, v0), (d1, v1) = rows[0], rows[-1]
+        change = (v1 - v0) * 1000.0
+        if best is None or abs(change - claimed) < abs(best[0] - claimed):
+            best = (change, d0, v0, d1, v1, end_year is None, wide)
+    if best is None:
+        return None
+    change, d0, v0, d1, v1, sitting, wide = best
+    comp = "greater than" if hedge in ("more than", "over", "at least") else \
+        "less than" if hedge in ("fewer than", "less than", "under", "nearly", "almost") else "equals"
+    rel = abs(change - claimed) / max(abs(change), 1.0)
+    if comp == "greater than":
+        right, close = change > claimed, False
+    elif comp == "less than":
+        right, close = change < claimed and (hedge not in ("nearly", "almost") or change >= claimed * 0.9), False
+    else:
+        digits = (m.group("n") or m.group("n2")).replace(",", "")
+        decimals = len(digits.split(".")[1]) if "." in digits else 0
+        step = {"million": 1e6, "m": 1e6, "thousand": 1e3, "k": 1e3}.get(scale, 1.0) * 10 ** (-decimals)
+        right = rel <= 0.05 or abs(change - claimed) <= step / 2
+        close = not right and rel <= 0.15
+    shown = [ex_row(_when(d0, "M"), f"{v0:,.0f} thousand"), ex_row(_when(d1, "M"), f"{v1:,.0f} thousand", cited=True)]
+    dp = _datapoint(PAYEMS, d1, change, f"{change:+,.0f}",
+                    make_excerpt(shown, units=PAYEMS.units,
+                                 note=f"Change: {v1:,.0f} - {v0:,.0f} = {v1 - v0:+,.0f} thousand jobs."),
+                    metric="jobs_in_term", label=f"Change in nonfarm payrolls, {_when(d0, 'M')} to {_when(d1, 'M')}",
+                    basis=f"{_when(d0, 'M')} to {_when(d1, 'M')}")
+    name = who.capitalize()
+    official = humanize(abs(change), JOBS)
+    from services import charts
+    dp.extra["chart"] = charts.trend(
+        [(d, v * 1000.0) for d, v in wide], "Jobs on nonfarm payrolls", JOBS, "BLS", last=240, shade=(d0, d1),
+        marks=[(d0, f"{d0:%b %Y} \u00b7 {v0 / 1000:.1f}M", "dot"), (d1, f"{d1:%b %Y} \u00b7 {v1 / 1000:.1f}M", "dot")],
+        delta=(f"{'+' if change >= 0 else '\u2212'}{abs(change) / 1e6:.1f} million", f"jobs on payrolls {'so far in' if sitting else 'over'} the term"))
+    head = (f"Nonfarm payrolls {'rose' if change >= 0 else 'fell'} by {official} from {_when(d0, 'M')} to "
+            f"{_when(d1, 'M')}, {'so far in' if sitting else 'over'} {name}'s term. "
+            f"The claim says {humanize(abs(claimed), JOBS)} {'lost' if claimed < 0 else 'added'}.")
+    outcome = SUPPORTED if right else MOSTLY_ACCURATE if close else CONTRADICTED
+    caveats = ["This is the change in payroll employment during the term, which is what such claims count. "
+               "It does not show what caused it."]
+    if who == "trump":
+        caveats.append("Trump has served two terms; the one whose figure is nearer the claim is shown.")
+    return _verdict(outcome, head, humanize(abs(claimed), JOBS), official, [dp], caveats, comparator=comp)
+
+
+async def _jobs_asked(who: str) -> Optional[Verdict]:
+    """"How many jobs were added under Biden": the figure, with no claim to judge."""
+    from claims.verdict import NO_VALUE_IN_CLAIM
+    from services import charts
+    start_year, end_year = _TERM[who][-1]
+    start = date(start_year, 1, 1)
+    wide = await _rows(PAYEMS, date(start_year - 4, 1, 1), date(end_year + 4, 1, 31) if end_year else None)
+    rows = [r for r in wide if r[0] >= start and (end_year is None or r[0] <= date(end_year, 1, 31))]
+    if len(rows) < 2 or rows[0][0] != start:
+        return None
+    (d0, v0), (d1, v1) = rows[0], rows[-1]
+    change = (v1 - v0) * 1000.0
+    official = humanize(abs(change), JOBS)
+    shown = [ex_row(_when(d0, "M"), f"{v0:,.0f} thousand"), ex_row(_when(d1, "M"), f"{v1:,.0f} thousand", cited=True)]
+    dp = _datapoint(PAYEMS, d1, change, f"{change:+,.0f}",
+                    make_excerpt(shown, units=PAYEMS.units, note=f"Change: {v1:,.0f} - {v0:,.0f} = {v1 - v0:+,.0f} thousand jobs."),
+                    metric="jobs_in_term", label=f"Change in nonfarm payrolls, {_when(d0, 'M')} to {_when(d1, 'M')}",
+                    basis=f"{_when(d0, 'M')} to {_when(d1, 'M')}")
+    dp.extra["chart"] = charts.trend(
+        [(d, v * 1000.0) for d, v in wide], "Jobs on nonfarm payrolls", JOBS, "BLS", last=240, shade=(d0, d1),
+        marks=[(d0, f"{d0:%b %Y} \u00b7 {v0 / 1000:.1f}M", "dot"), (d1, f"{d1:%b %Y} \u00b7 {v1 / 1000:.1f}M", "dot")],
+        delta=(f"{'+' if change >= 0 else '\u2212'}{abs(change) / 1e6:.1f} million", "jobs on payrolls " + ("so far in" if end_year is None else "over") + " the term"))
+    head = (f"Nonfarm payrolls {'rose' if change >= 0 else 'fell'} by {official} from {_when(d0, 'M')} to {_when(d1, 'M')}, "
+            f"{'so far in' if end_year is None else 'over'} {who.capitalize()}'s {'second ' if who == 'trump' else ''}term.")
+    out = _verdict(NO_VERDICT, head, "", official, [dp],
+                   ["This is the change in payroll employment during the term. It does not show what caused it."])
+    out.reason = NO_VALUE_IN_CLAIM
+    return out
 
 
 # ------------------------------------------------------------------ records
@@ -835,6 +1048,10 @@ async def _national_income(parsed) -> Optional[Verdict]:
     if dp is None:
         return None
     v = assess(parsed, [dp])
+    if parsed.comparator == "not equal":
+        # "Was not $80,610": wrong if this headline figure is $80,610; if it
+        # is not, the other survey's figure still has to be ruled out.
+        return v if v.verdict == CONTRADICTED else None
     return v if v.verdict in (SUPPORTED, MOSTLY_ACCURATE) else None
 
 
@@ -863,7 +1080,7 @@ def reads_as_computed(text: str) -> bool:
 async def check(text: str, parsed) -> Optional[Verdict]:
     """A computed answer for the claim, or None to run the normal pipeline."""
     try:
-        for step in (_direction, _change_since):
+        for step in (_item_change, _jobs_in_term, _direction, _change_since):
             v = await step(text)
             if v is not None:
                 return v

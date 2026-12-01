@@ -30,13 +30,13 @@ from claims.metrics import MetricSpec
 from claims.parser import ParsedClaim, parse_claim
 from claims.verdict import (
     ALTERNATE_MEASURE, GEOGRAPHY_UNSUPPORTED, HIGH, LOW, MEDIUM, MISLEADING, MOSTLY_ACCURATE,
-    NO_SERIES, NO_VERDICT, NOT_EMPIRICAL, PERIOD_UNAVAILABLE, SUPPORTED, CONTRADICTED, UNSURE_READING, PERIOD_NOT_STATED, Verdict,
+    NO_SERIES, NO_VALUE_IN_CLAIM, NO_VERDICT, NOT_EMPIRICAL, PERIOD_UNAVAILABLE, SUPPORTED, CONTRADICTED, UNSURE_READING, PERIOD_NOT_STATED, Verdict,
     assess,
     _phrase_for,
 )
 import config
 from config import logger
-from evidence.datapoint import Datapoint
+from evidence.datapoint import ANNUAL, Datapoint
 from evidence import ai_search
 from evidence.grounded import GroundedAnswer, ground_claim  # noqa: F401 (tests patch it)
 from evidence.sources import SourceUnavailable
@@ -85,6 +85,12 @@ class VerificationV2:
     # The claim matches the agency's first release, revised since: {"first",
     # "current", "period", "archive", "measure"}. See derived.first_print_match.
     revision: Optional[Dict[str, str]] = None
+    # What a client can draw for this answer (services/charts.py), most telling first.
+    charts: List[Dict[str, Any]] = field(default_factory=list)
+    # Where to go from here: [{"label", "query"}], each a check of its own.
+    next: List[Dict[str, str]] = field(default_factory=list)
+    # When the words fit several records: [{"label", "query"}], each a check of its own.
+    choices: List[Dict[str, str]] = field(default_factory=list)
 
 
 async def fetch_structured(parsed: ParsedClaim) -> List[Datapoint]:
@@ -236,6 +242,8 @@ def _alternate_measure_applies(parsed: ParsedClaim, v: Verdict) -> bool:
     spec = parsed.metric
     if not (spec and spec.alternate_measure and v.verdict in (CONTRADICTED, MOSTLY_ACCURATE)):
         return False
+    if parsed.comparator == "not equal":
+        return False        # the claim denies the very figure the agency reports
     if v.relative_delta is None:
         return False
     return abs(v.relative_delta) <= spec.alternate_band
@@ -551,7 +559,15 @@ def _excerpt(dp) -> Optional[Dict[str, Any]]:
 def _verdict_to_result(
     claim: str, parsed: ParsedClaim, v: Verdict, started: float
 ) -> VerificationV2:
+    first = v.evidence[0] if v.evidence else None
+    extra = (first.extra or {}) if first is not None else {}
+    drawn = list(extra.get("charts") or ([extra["chart"]] if extra.get("chart") else []))
+    scale = _ruler_for(parsed, v, first) if first is not None else None
+    if scale is not None and not drawn:
+        drawn.append(scale)        # an answer that brought its own drawing keeps it
     return VerificationV2(
+        charts=[c for c in drawn if c],
+        choices=list(extra.get("choices") or []),
         claim=claim,
         verdict=v.verdict,
         confidence=v.confidence,
@@ -570,6 +586,118 @@ def _verdict_to_result(
         points=[_point(v)] if v.evidence else [],
         revision=v.revision,
     )
+
+
+TIER_FACT_CHECK = "fact_check"
+
+
+async def _published_check(text: str, parsed: ParsedClaim, started: float) -> Optional[VerificationV2]:
+    from evidence import fact_checks
+    try:
+        if not fact_checks.available():
+            return None
+        hit = fact_checks.settles(text, await fact_checks.search(text))
+    except Exception:  # noqa: BLE001 — a shortcut, never a point of failure
+        logger.exception("Published fact-check lookup failed for %r", text[:80])
+        return None
+    if hit is None:
+        return None
+    outcome = {"SUPPORTED": SUPPORTED, "MOSTLY_ACCURATE": MOSTLY_ACCURATE, "MISLEADING": MISLEADING,
+               "CONTRADICTED": CONTRADICTED}[hit["stance"]]
+    when = f" ({hit['date']})" if hit.get("date") else ""
+    return VerificationV2(
+        claim=text, verdict=outcome, confidence=MEDIUM,
+        headline=f"{hit['publisher']} checked this claim{when} and rated it \u201c{hit['rating']}\u201d: {hit['title']}",
+        caveats=[f"This is {hit['publisher']}'s published rating of the same claim, not a reading of official data "
+                 f"by this service. Open it for their evidence."],
+        citations=[{"url": hit["url"], "title": hit["title"], "publisher": hit["publisher"]}],
+        tier=TIER_FACT_CHECK, model_calls=0, elapsed_seconds=round(time.monotonic() - started, 2),
+        parsed=_parsed_summary(parsed), notes=["answered from a published fact-check of the same claim; no model call"],
+        fact_checks=[{k: v for k, v in hit.items() if k != "stance"}])
+
+
+async def _with_trend(result: VerificationV2, parsed: ParsedClaim, v: Verdict) -> VerificationV2:
+    """The series the figure sits in, with the claim's own period marked:
+    one month as a dot, a year as a shaded span, "now" as the newest point.
+    Only for series read month by month (BLS, FRED), and never at the cost of
+    the answer: a slow or failed series leaves the answer as it was."""
+    from datetime import date as _date
+    from services import charts, context
+    spec = parsed.metric
+    try:
+        if (spec is None or not v.evidence or any(c.get("kind") == "trend" for c in result.charts)
+                or v.evidence[0].metric != spec.metric):
+            return result
+        dp = v.evidence[0]
+        rows = await asyncio.wait_for(context.history(spec, parsed.geography), 6.0)
+        if len(rows) < 14:
+            return result
+        obs = dp.observed
+        marks, shade, newest = [], None, rows[-1][0]
+        if obs.year and obs.month:
+            at = _date(obs.year, obs.month, 1)
+            marks = [(at, f"{charts.month(at)} \u00b7 {dp.display_value()}", "mark")]
+        elif obs.year and obs.kind == ANNUAL:
+            at = _date(obs.year, 1, 1)
+            shade = (at, _date(obs.year, 12, 1))
+        else:
+            at = newest
+            marks = [(at, f"now \u00b7 {dp.display_value()}", "mark")]
+        back = (newest.year - at.year) * 12 + newest.month - at.month + 25
+        place = "" if dp.geography.level == "nation" else f" in {dp.geography.name}"
+        drawn = charts.trend(rows, f"{dp.label}{place}", "percent" if spec.bls_kind == "cpi_yoy" else spec.family,
+                             dp.source, last=max(121, min(back, 241)), marks=marks, shade=shade)
+        if drawn is not None and (marks or shade):
+            result.charts.append(drawn)
+    except Exception as e:  # noqa: BLE001 — a chart is never worth a failed answer
+        logger.info("No trend for %r: %s", parsed.text[:80], type(e).__name__)
+    return result
+
+
+def _ruler_for(parsed: ParsedClaim, v: Verdict, dp) -> Optional[Dict[str, Any]]:
+    """The claim and the official figure on one scale, for a claim that
+    states a number the agency publishes."""
+    from evidence.units import parse_quantity
+    from services import charts
+    claimed = parsed.claimed_value
+    if (claimed is None or v.verdict == NO_VERDICT or dp.metric == "regulatory_record" or not v.claimed_display
+            or (dp.extra or {}).get("display")):
+        return None
+    official = dp.quantity.magnitude
+    family = dp.quantity.family
+    upper = getattr(parsed, "claimed_upper", None)
+    comp = v.comparator or parsed.comparator
+    if comp == "equals" and v.verdict == SUPPORTED and not v.revision:
+        return None             # the claim and the record are the same point: nothing to show apart
+    words = {"greater than": "more than", "at least": "at least", "less than": "less than", "at most": "at most"}
+    said = v.claimed_display
+    if comp in words:
+        claim_label = f"\u201c{words[comp]} {said}\u201d"
+    elif comp == "between":
+        claim_label = ""
+    else:
+        claim_label = f"The claim \u00b7 {'not ' if comp == 'not equal' else ''}{said}"
+    first = None
+    rev = v.revision or {}
+    if rev.get("first"):
+        q = parse_quantity(str(rev["first"]))
+        if q is not None:
+            first, claim_label = (q.magnitude, f"First published \u00b7 {rev['first']}"), ""
+    try:
+        return charts.ruler(
+            family, official, f"{agency_short_(dp)} \u00b7 {dp.display_value()}",
+            claim=None if first else claimed.magnitude, claim_label=claim_label, comparator=comp,
+            upper=upper.magnitude if upper is not None else None,
+            tolerance=claimed.tolerance() if v.verdict == MOSTLY_ACCURATE else None,
+            gap=v.gap_display if v.verdict in (CONTRADICTED, MOSTLY_ACCURATE) else "", first=first)
+    except Exception:  # noqa: BLE001 — a chart is never worth a failed answer
+        logger.exception("Ruler failed for %r", parsed.text[:80])
+        return None
+
+
+def agency_short_(dp) -> str:
+    from evidence.citation import agency_short
+    return (dp.extra or {}).get("publisher_short") or agency_short(dp.source)
 
 
 _TIER_RANK = {LOW: 0, MEDIUM: 1, HIGH: 2}
@@ -640,6 +768,10 @@ async def _verify_two_points(text: str, parsed: ParsedClaim, started: float) -> 
         parsed=_parsed_summary(parsed),
         notes=["two-point claim: each value checked against its own year"],
         points=[_point(v, str(y)) for y, v in zip(parsed.all_years, verdicts) if v.evidence],
+        charts=[c for c in [__import__("services.charts", fromlist=["slope"]).slope(
+            [{"when": str(y), "claim": v.claimed_display, "official": v.evidence[0].display_value(),
+              "value": v.evidence[0].quantity.magnitude, "ok": v.verdict in (SUPPORTED, MOSTLY_ACCURATE)}
+             for y, v in zip(parsed.all_years, verdicts) if v.evidence])] if c],
     )
 
 
@@ -680,6 +812,39 @@ async def _cps_income(parsed: ParsedClaim) -> Optional[Verdict]:
         logger.exception("CPS income lookup failed")
         return None
     return assess(parsed, [dp]) if dp is not None else None
+
+
+_EIA_WAIT = 8.0
+
+
+async def _eia_gas(parsed: ParsedClaim) -> Optional[Verdict]:
+    """A gas price against EIA's U.S. retail average (regular, all
+    formulations), the figure news reports quote, when BLS's average price is
+    a near miss. The two surveys differ by a few cents a gallon."""
+    if parsed.metric is None or parsed.metric.metric != "gas_price":
+        return None
+    if parsed.geography is not None and parsed.geography.level != "nation":
+        return None
+    from evidence.datasets import Candidate, eia
+    c = Candidate(provider="eia", id="PET.EMM_EPMR_PTE_NUS_DPG",
+                  title="U.S. Regular All Formulations Retail Gasoline Prices (Dollars per Gallon)",
+                  units="Dollars per Gallon", frequency="weekly, monthly, annual",
+                  meta={"route": "petroleum/pri/gnd"})
+    year = parsed.year or datetime_now_year() - 1
+    try:
+        # EIA's API can take 30 seconds or more; the answer is cached once it
+        # comes, so a slow first try keeps the BLS answer and later ones hit.
+        dp = await asyncio.wait_for(asyncio.shield(eia.fetch(c, year, parsed.month)), _EIA_WAIT)
+    except asyncio.TimeoutError:
+        logger.info("EIA gasoline lookup slower than %ss; BLS answer kept", _EIA_WAIT)
+        return None
+    except Exception:  # noqa: BLE001 — the BLS answer stands without it
+        logger.exception("EIA gasoline lookup failed")
+        return None
+    if dp is None:
+        return None
+    dp = replace(dp, metric=parsed.metric.metric, label="Average retail price of regular gasoline (EIA)")
+    return assess(parsed, [dp])
 
 
 # Verbs that say a figure was arrived at, not averaged.
@@ -843,6 +1008,39 @@ async def verify(claim: str, allow_grounding: bool = True,
     A paragraph is checked one sentence at a time: the most checkable one.
     `said_on` is the day the claim was made, when the caller knows it."""
     whole = (claim or "").strip()
+    # People ask more than they state: "did the fda ban red dye", "is the
+    # debt 36 trillion?". The question is checked as the claim it asks about.
+    from claims import question
+    asked = question.as_statement(whole) if len(whole.split()) <= 40 and "\n" not in whole else question.Asked(whole)
+    typos = []
+    if asked.changed:
+        whole = asked.statement
+    if len(whole.split()) <= 12 and parse_claim(whole).metric is None:
+        fixed, typos = question.fix_typos(whole)
+        if typos and parse_claim(fixed).metric is not None:
+            whole = fixed
+        else:
+            typos = []
+    v = await _verify_asked(whole, allow_grounding, client_ip, said_on)
+    if asked.changed or typos:
+        v.claim = (claim or "").strip() or v.claim
+    if asked.changed:
+        v.notes.append(f"asked as a question; checked as: {asked.statement}")
+        if asked.yes_no and v.verdict in (SUPPORTED, CONTRADICTED) and v.headline:
+            v.headline = f"{'Yes' if v.verdict == SUPPORTED else 'No'}. {v.headline}"
+    for wrong, right in typos:
+        v.caveats = [f"Read \u201c{wrong}\u201d as \u201c{right}\u201d."] + list(v.caveats)
+    try:
+        from services import journey
+        v.next = journey.next_steps((claim or "").strip(), v)
+    except Exception:  # noqa: BLE001 — a next step is never worth a failed answer
+        logger.exception("Next steps failed for %r", (claim or "")[:80])
+    return v
+
+
+async def _verify_asked(claim: str, allow_grounding: bool = True,
+                        client_ip: Optional[str] = None, said_on=None) -> VerificationV2:
+    whole = (claim or "").strip()
     text, cut = one_sentence(whole)
     # A sentence picked from a passage about another country is about that
     # country, though it may not say so ("inflation was stronger than
@@ -901,7 +1099,8 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
         )
 
     from services import derived
-    parse_text, office_note = derived.took_office(text)
+    from claims.parser import plain_dates
+    parse_text, office_note = derived.took_office(plain_dates(text))
     parsed = parse_claim(parse_text)
     if office_note:
         parsed = replace(parsed, aside=office_note)
@@ -936,6 +1135,12 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
         from services import regulatory
         computed = await regulatory.check(parse_text, parsed)
         how = "checked against the agency's own record; no model call"
+    if computed is None:
+        # No figure stated: a direction or a judgment ("is inflation going
+        # down", "is unemployment high"), answered from the series itself.
+        from services import context
+        computed = await context.check(parse_text, parsed)
+        how = "answered from the agency's full series; no model call"
     if computed is not None:
         # The computed check covers the whole claim, records included.
         result = _verdict_to_result(text, replace(parsed, aside=office_note), computed, started)
@@ -984,18 +1189,36 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
 
         if evidence:
             base = assess(parsed, evidence)
-            if base.verdict in (MOSTLY_ACCURATE, CONTRADICTED):
+            denies = parsed.comparator == "not equal"
+            if denies and base.verdict == SUPPORTED:
+                # "Was not X" is wrong if any official reading is X: the first
+                # release, the December figure, the other survey. Each reading
+                # that rescues "was X" sinks "was not X".
+                said = replace(parsed, comparator="equals", negated=False)
+                said_base = assess(said, evidence)
+                for other in (lambda: derived.first_print_match(said, said_base),
+                              lambda: _reached_in_year(said, said_base),
+                              lambda: _cps_income(said), lambda: _eia_gas(said)):
+                    try:
+                        hit = await other()
+                    except Exception:  # noqa: BLE001
+                        logger.exception("Another reading failed for %r", text[:80])
+                        continue
+                    if hit is not None and hit.verdict == SUPPORTED and hit.evidence:
+                        base = assess(parsed, hit.evidence)
+                        break
+            if not denies and base.verdict in (MOSTLY_ACCURATE, CONTRADICTED):
                 # The claim may quote the first release, revised since.
                 first = await derived.first_print_match(parsed, base)
                 if first is not None:
                     base = first
-            if base.verdict in (MOSTLY_ACCURATE, CONTRADICTED):
+            if not denies and base.verdict in (MOSTLY_ACCURATE, CONTRADICTED):
                 # "Fell to 3.9% in 2021": a level reached that year, not its average.
                 reached = await _reached_in_year(parsed, base)
                 if reached is not None:
                     base = reached
             if _alternate_measure_applies(parsed, base):
-                alt = await _cps_income(parsed)
+                alt = await _cps_income(parsed) or await _eia_gas(parsed)
                 if alt is not None and alt.verdict in (SUPPORTED, MOSTLY_ACCURATE):
                     base = alt
             base, parsed = await _with_record(parse_text, parsed, base)
@@ -1022,6 +1245,26 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
                         parsed=_parsed_summary(parsed),
                         notes=["rules' reading looked wrong (figures 20x apart); not re-read on free data"])
             verdict = _soften_for_alternate_measure(parsed, base)
+            if verdict.verdict == NO_VERDICT and verdict.reason == NO_VALUE_IN_CLAIM and verdict.evidence:
+                from services.lookup import reads_as_claim
+                if not reads_as_claim(text):
+                    # "unemployment rate in Ohio": a figure named, not a claim
+                    # made. The official figure is the answer; a paid search
+                    # could only say there is nothing to judge.
+                    named = _verdict_to_result(text, parsed, verdict, started)
+                    from evidence.citation import agency_short
+                    dp = verdict.evidence[0]
+                    where = "" if dp.geography.level == "nation" else f" in {dp.geography.name}"
+                    from claims.verdict import _long_date
+                    from evidence.datapoint import POINT_IN_TIME
+                    if dp.observed.kind == POINT_IN_TIME and dp.observed.record_date:
+                        when = f"as of {_long_date(dp.observed.record_date)}"
+                    else:
+                        when = f"for {dp.observed.describe(short=True)}"
+                    named.headline = f"{dp.label}{where}: {dp.display_value()} {when}, according to {agency_short(dp.source)}."
+                    named.notes.append("names a figure rather than stating one: the official figure, "
+                                       "no model call")
+                    return await _with_trend(named, parsed, verdict)
             # A near miss that another official measure might explain is sent
             # to the search, but the search can only upgrade it (to Supported,
             # when the claim matches e.g. an earlier BEA estimate exactly). If
@@ -1031,7 +1274,7 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
             # A structured answer that landed cleanly is the best outcome: exact
             # number, stated period, zero model calls.
             if verdict.verdict != NO_VERDICT or not allow_grounding:
-                return _verdict_to_result(text, parsed, fallback, started)
+                return await _with_trend(_verdict_to_result(text, parsed, fallback, started), parsed, fallback)
             # Otherwise fall through — grounding may still resolve it, and the
             # structured figure is carried along as context.
             hint = (
@@ -1079,6 +1322,17 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
             elapsed_seconds=round(time.monotonic() - started, 2),
             parsed=_parsed_summary(parsed),
         )
+
+    # A greeting or an opinion ("hello", "Taxes are bad") has nothing for any
+    # paid step to find. The search's own gate turned these away, but only
+    # after the interpreter had already spent a call reading them.
+    from evidence import ai_search
+    why_not = ai_search.gate(text, parsed.metric is not None)
+    if why_not and why_not.startswith(("That reads as an opinion", "That is too short")):
+        return VerificationV2(
+            claim=text, verdict=NO_VERDICT, confidence=LOW, headline=why_not, reason=NOT_EMPIRICAL,
+            tier=TIER_NONE, elapsed_seconds=round(time.monotonic() - started, 2),
+            parsed=_parsed_summary(parsed), notes=["not a checkable claim; no model call"])
 
     # Before any web search: look for the figure in a government dataset.
     # Costs one small model call at most, often nothing (cached picks).
@@ -1140,6 +1394,11 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
         # another agency ran). Claude searches, told where the record lives.
         # These claims often state no number, so the figure gate does not apply.
         hint = f"{hint} {reg_hint}".strip()
+    # A fact-checker has already published a check of this very claim: its
+    # rating is the answer, named as theirs, and no search is paid for.
+    published = await _published_check(text, parsed, started)
+    if published is not None:
+        return published
     g = await _safe_ground(text, hint, client_ip, parsed.metric is not None or bool(reg_hint), said_on)
     if not g.ok and g.skipped:
         # Deliberately not sent: a limit, or a claim the gate keeps away from

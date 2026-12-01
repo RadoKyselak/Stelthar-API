@@ -450,7 +450,8 @@ _SPECS: List[MetricSpec] = [
         # 2023: official CPS 11.1%, SPM 12.9%, ACS 12.5% — 11% apart.
         alternate_band=0.20,
         geo_levels=("nation", "state"),
-        phrases=("poverty rate", "rate of poverty", "people in poverty",
+        phrases=("poverty rate", "rate of poverty", "people in poverty", "americans in poverty",
+                 "are in poverty", "below the poverty line", "under the poverty line",
                  "living in poverty", "lived in poverty", "live in poverty",
                  "lives in poverty", "poverty level"),
     ),

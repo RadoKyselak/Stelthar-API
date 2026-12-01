@@ -1,0 +1,1164 @@
+{
+ "wrong": 0,
+ "declined": 27,
+ "wrong_rate": 0.0,
+ "cells": 707,
+ "cells_without_a_figure": 17,
+ "cases": 16602,
+ "passed": 16575,
+ "accuracy": 0.9984,
+ "seconds": 170.6,
+ "by_transform": [
+  [
+   "under_low",
+   200,
+   213
+  ],
+  [
+   "between_out",
+   199,
+   210
+  ],
+  [
+   "over_high",
+   210,
+   213
+  ],
+  [
+   "alias",
+   4127,
+   4127
+  ],
+  [
+   "between_in",
+   210,
+   210
+  ],
+  [
+   "exact",
+   1709,
+   1709
+  ],
+  [
+   "hedged",
+   872,
+   872
+  ],
+  [
+   "named",
+   213,
+   213
+  ],
+  [
+   "not_exact",
+   213,
+   213
+  ],
+  [
+   "not_wrong",
+   213,
+   213
+  ],
+  [
+   "number_format",
+   774,
+   774
+  ],
+  [
+   "over_low",
+   213,
+   213
+  ],
+  [
+   "passage",
+   279,
+   279
+  ],
+  [
+   "period_format",
+   1587,
+   1587
+  ],
+  [
+   "place_format",
+   1337,
+   1337
+  ],
+  [
+   "present",
+   200,
+   200
+  ],
+  [
+   "present_wrong",
+   40,
+   40
+  ],
+  [
+   "state",
+   1347,
+   1347
+  ],
+  [
+   "state_named",
+   449,
+   449
+  ],
+  [
+   "state_wrong",
+   449,
+   449
+  ],
+  [
+   "typing",
+   1308,
+   1308
+  ],
+  [
+   "under_high",
+   213,
+   213
+  ],
+  [
+   "wrong",
+   213,
+   213
+  ]
+ ],
+ "by_template": [
+  [
+   "attributed",
+   218,
+   218
+  ],
+  [
+   "bare",
+   218,
+   218
+  ],
+  [
+   "came_in",
+   218,
+   218
+  ],
+  [
+   "front",
+   218,
+   218
+  ],
+  [
+   "percent_word",
+   129,
+   129
+  ],
+  [
+   "plain",
+   218,
+   218
+  ],
+  [
+   "possessive",
+   54,
+   54
+  ],
+  [
+   "quoted",
+   218,
+   218
+  ],
+  [
+   "stood",
+   218,
+   218
+  ]
+ ],
+ "by_variant": [
+  [
+   "hedged: about",
+   218,
+   218
+  ],
+  [
+   "hedged: approximately",
+   218,
+   218
+  ],
+  [
+   "hedged: around",
+   218,
+   218
+  ],
+  [
+   "hedged: roughly",
+   218,
+   218
+  ],
+  [
+   "number_format: % spaced",
+   129,
+   129
+  ],
+  [
+   "number_format: M",
+   14,
+   14
+  ],
+  [
+   "number_format: T",
+   21,
+   21
+  ],
+  [
+   "number_format: USD",
+   71,
+   71
+  ],
+  [
+   "number_format: dollars",
+   71,
+   71
+  ],
+  [
+   "number_format: mn",
+   14,
+   14
+  ],
+  [
+   "number_format: no commas",
+   25,
+   25
+  ],
+  [
+   "number_format: no space",
+   21,
+   21
+  ],
+  [
+   "number_format: pct",
+   129,
+   129
+  ],
+  [
+   "number_format: per cent",
+   129,
+   129
+  ],
+  [
+   "number_format: percent",
+   129,
+   129
+  ],
+  [
+   "number_format: tn",
+   21,
+   21
+  ],
+  [
+   "passage: and",
+   93,
+   93
+  ],
+  [
+   "passage: that year",
+   93,
+   93
+  ],
+  [
+   "passage: two sentences",
+   93,
+   93
+  ],
+  [
+   "period_format: (2023)",
+   139,
+   139
+  ],
+  [
+   "period_format: 6/2022",
+   73,
+   73
+  ],
+  [
+   "period_format: FY 2023",
+   6,
+   6
+  ],
+  [
+   "period_format: FY2023",
+   6,
+   6
+  ],
+  [
+   "period_format: FY23",
+   6,
+   6
+  ],
+  [
+   "period_format: Jun 2022",
+   73,
+   73
+  ],
+  [
+   "period_format: Jun. 2022",
+   73,
+   73
+  ],
+  [
+   "period_format: June of 2022",
+   73,
+   73
+  ],
+  [
+   "period_format: June, 2022",
+   73,
+   73
+  ],
+  [
+   "period_format: as of June 2022",
+   73,
+   73
+  ],
+  [
+   "period_format: back in 2023",
+   139,
+   139
+  ],
+  [
+   "period_format: during 2023",
+   139,
+   139
+  ],
+  [
+   "period_format: during June 2022",
+   73,
+   73
+  ],
+  [
+   "period_format: fiscal 2023",
+   6,
+   6
+  ],
+  [
+   "period_format: for 2023",
+   139,
+   139
+  ],
+  [
+   "period_format: for June 2022",
+   73,
+   73
+  ],
+  [
+   "period_format: for all of 2023",
+   139,
+   139
+  ],
+  [
+   "period_format: in the year 2023",
+   139,
+   139
+  ],
+  [
+   "period_format: the 2023 fiscal year",
+   6,
+   6
+  ],
+  [
+   "period_format: throughout 2023",
+   139,
+   139
+  ],
+  [
+   "place_format: TX",
+   54,
+   54
+  ],
+  [
+   "place_format: Tex.",
+   27,
+   27
+  ],
+  [
+   "place_format: across the country",
+   164,
+   164
+  ],
+  [
+   "place_format: for Texas",
+   54,
+   54
+  ],
+  [
+   "place_format: in America",
+   164,
+   164
+  ],
+  [
+   "place_format: in the U.S.",
+   164,
+   164
+  ],
+  [
+   "place_format: in the US",
+   164,
+   164
+  ],
+  [
+   "place_format: in the United States",
+   164,
+   164
+  ],
+  [
+   "place_format: nationally",
+   164,
+   164
+  ],
+  [
+   "place_format: nationwide",
+   164,
+   164
+  ],
+  [
+   "place_format: the state of",
+   54,
+   54
+  ],
+  [
+   "present: is",
+   40,
+   40
+  ],
+  [
+   "present: is currently",
+   40,
+   40
+  ],
+  [
+   "present: now stands at",
+   40,
+   40
+  ],
+  [
+   "present: right now",
+   40,
+   40
+  ],
+  [
+   "present: today",
+   40,
+   40
+  ],
+  [
+   "state: front",
+   449,
+   449
+  ],
+  [
+   "state: plain",
+   449,
+   449
+  ],
+  [
+   "state: possessive",
+   449,
+   449
+  ],
+  [
+   "typing: double_spaces",
+   218,
+   218
+  ],
+  [
+   "typing: exclaimed",
+   218,
+   218
+  ],
+  [
+   "typing: lowercase",
+   218,
+   218
+  ],
+  [
+   "typing: prefixed",
+   218,
+   218
+  ],
+  [
+   "typing: trailing_sentence",
+   218,
+   218
+  ],
+  [
+   "typing: uppercase",
+   218,
+   218
+  ]
+ ],
+ "by_metric": [
+  [
+   "jobs_added",
+   143,
+   149
+  ],
+  [
+   "real_gdp_growth",
+   247,
+   256
+  ],
+  [
+   "poverty_rate",
+   790,
+   802
+  ],
+  [
+   "avg_hourly_earnings",
+   145,
+   145
+  ],
+  [
+   "bachelors_or_higher",
+   712,
+   712
+  ],
+  [
+   "coffee_price",
+   113,
+   113
+  ],
+  [
+   "core_inflation_rate",
+   163,
+   163
+  ],
+  [
+   "cpi_car_insurance",
+   406,
+   406
+  ],
+  [
+   "cpi_electricity",
+   316,
+   316
+  ],
+  [
+   "cpi_energy",
+   212,
+   212
+  ],
+  [
+   "cpi_food",
+   232,
+   232
+  ],
+  [
+   "cpi_food_at_home",
+   502,
+   502
+  ],
+  [
+   "cpi_gasoline",
+   296,
+   296
+  ],
+  [
+   "cpi_index",
+   145,
+   145
+  ],
+  [
+   "cpi_medical",
+   496,
+   496
+  ],
+  [
+   "cpi_new_vehicles",
+   496,
+   496
+  ],
+  [
+   "cpi_rent",
+   322,
+   322
+  ],
+  [
+   "cpi_shelter",
+   316,
+   316
+  ],
+  [
+   "cpi_used_vehicles",
+   486,
+   486
+  ],
+  [
+   "egg_price",
+   178,
+   178
+  ],
+  [
+   "electricity_price",
+   178,
+   178
+  ],
+  [
+   "fed_funds_rate",
+   223,
+   223
+  ],
+  [
+   "federal_deficit",
+   156,
+   156
+  ],
+  [
+   "federal_outlays",
+   162,
+   162
+  ],
+  [
+   "federal_receipts",
+   162,
+   162
+  ],
+  [
+   "gas_price",
+   196,
+   196
+  ],
+  [
+   "gdp",
+   166,
+   166
+  ],
+  [
+   "ground_beef_price",
+   166,
+   166
+  ],
+  [
+   "inflation_rate",
+   169,
+   169
+  ],
+  [
+   "insured_rate",
+   838,
+   838
+  ],
+  [
+   "labor_force_participation",
+   157,
+   157
+  ],
+  [
+   "median_gross_rent",
+   674,
+   674
+  ],
+  [
+   "median_home_value",
+   676,
+   676
+  ],
+  [
+   "median_household_income",
+   676,
+   676
+  ],
+  [
+   "milk_price",
+   169,
+   169
+  ],
+  [
+   "minimum_wage",
+   148,
+   148
+  ],
+  [
+   "mortgage_rate",
+   181,
+   181
+  ],
+  [
+   "national_debt",
+   172,
+   172
+  ],
+  [
+   "nonfarm_employment",
+   151,
+   151
+  ],
+  [
+   "personal_income",
+   160,
+   160
+  ],
+  [
+   "population",
+   676,
+   676
+  ],
+  [
+   "producer_price_inflation",
+   157,
+   157
+  ],
+  [
+   "trade_deficit",
+   160,
+   160
+  ],
+  [
+   "unemployment_rate",
+   698,
+   698
+  ],
+  [
+   "unemployment_rate_asian",
+   151,
+   151
+  ],
+  [
+   "unemployment_rate_black",
+   148,
+   148
+  ],
+  [
+   "unemployment_rate_hispanic",
+   154,
+   154
+  ],
+  [
+   "unemployment_rate_men",
+   154,
+   154
+  ],
+  [
+   "unemployment_rate_teens",
+   154,
+   154
+  ],
+  [
+   "unemployment_rate_veterans",
+   163,
+   163
+  ],
+  [
+   "unemployment_rate_white",
+   142,
+   142
+  ],
+  [
+   "unemployment_rate_women",
+   154,
+   154
+  ],
+  [
+   "unemployment_rate_youth",
+   148,
+   148
+  ],
+  [
+   "uninsured_rate",
+   1000,
+   1000
+  ],
+  [
+   "wage_growth",
+   220,
+   220
+  ]
+ ],
+ "failure_kinds": [
+  [
+   "under_low: expected Contradicted, got No verdict (agency_publishes_more_than_one_official_figure)",
+   13
+  ],
+  [
+   "between_out: expected Contradicted, got No verdict (agency_publishes_more_than_one_official_figure)",
+   11
+  ],
+  [
+   "over_high: expected Contradicted, got No verdict (agency_publishes_more_than_one_official_figure)",
+   3
+  ]
+ ],
+ "no_cell": [
+  {
+   "metric": "unemployment_rate",
+   "place": "District of Columbia",
+   "period": "in 2023",
+   "why": "another place answered: District Of Columbia"
+  },
+  {
+   "metric": "labor_force_participation",
+   "place": "",
+   "period": "",
+   "why": "no figure (source_unavailable)"
+  },
+  {
+   "metric": "nonfarm_employment",
+   "place": "",
+   "period": "",
+   "why": "no figure (source_unavailable)"
+  },
+  {
+   "metric": "jobs_added",
+   "place": "",
+   "period": "",
+   "why": "no figure (data_not_published_for_that_period)"
+  },
+  {
+   "metric": "avg_hourly_earnings",
+   "place": "",
+   "period": "",
+   "why": "no figure (source_unavailable)"
+  },
+  {
+   "metric": "wage_growth",
+   "place": "",
+   "period": "",
+   "why": "no figure (source_unavailable)"
+  },
+  {
+   "metric": "unemployment_rate_black",
+   "place": "",
+   "period": "",
+   "why": "no figure (source_unavailable)"
+  },
+  {
+   "metric": "unemployment_rate_white",
+   "place": "",
+   "period": "",
+   "why": "no figure (source_unavailable)"
+  },
+  {
+   "metric": "coffee_price",
+   "place": "",
+   "period": "in 2019",
+   "why": "no figure (data_not_published_for_that_period)"
+  },
+  {
+   "metric": "cpi_gasoline",
+   "place": "",
+   "period": "",
+   "why": "no figure (source_unavailable)"
+  },
+  {
+   "metric": "cpi_electricity",
+   "place": "",
+   "period": "",
+   "why": "no figure (source_unavailable)"
+  },
+  {
+   "metric": "cpi_shelter",
+   "place": "",
+   "period": "",
+   "why": "no figure (source_unavailable)"
+  },
+  {
+   "metric": "cpi_medical",
+   "place": "",
+   "period": "",
+   "why": "no figure (source_unavailable)"
+  },
+  {
+   "metric": "cpi_new_vehicles",
+   "place": "",
+   "period": "",
+   "why": "no figure (source_unavailable)"
+  },
+  {
+   "metric": "cpi_used_vehicles",
+   "place": "",
+   "period": "",
+   "why": "no figure (source_unavailable)"
+  },
+  {
+   "metric": "cpi_car_insurance",
+   "place": "",
+   "period": "",
+   "why": "no figure (source_unavailable)"
+  },
+  {
+   "metric": "producer_price_inflation",
+   "place": "",
+   "period": "",
+   "why": "no figure (source_unavailable)"
+  }
+ ],
+ "failures": [
+  {
+   "text": "The jobs added was below 2.01 million in 2023.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "under_low",
+   "template": "plain",
+   "metric": "jobs_added",
+   "note": ""
+  },
+  {
+   "text": "The jobs added was between 3.02 million and 3.77 million in 2023.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "between_out",
+   "template": "plain",
+   "metric": "jobs_added",
+   "note": ""
+  },
+  {
+   "text": "The jobs added was below 1.59 million in 2019.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "under_low",
+   "template": "plain",
+   "metric": "jobs_added",
+   "note": ""
+  },
+  {
+   "text": "The jobs added was between 2.38 million and 2.98 million in 2019.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "between_out",
+   "template": "plain",
+   "metric": "jobs_added",
+   "note": ""
+  },
+  {
+   "text": "The jobs added was below 347,200 in June 2022.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "under_low",
+   "template": "plain",
+   "metric": "jobs_added",
+   "note": ""
+  },
+  {
+   "text": "The jobs added was between 520,800 and 651,000 in June 2022.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "between_out",
+   "template": "plain",
+   "metric": "jobs_added",
+   "note": ""
+  },
+  {
+   "text": "The real gdp growth was more than 3.77% in 2023.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "over_high",
+   "template": "plain",
+   "metric": "real_gdp_growth",
+   "note": ""
+  },
+  {
+   "text": "The real gdp growth was below 2.32% in 2023.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "under_low",
+   "template": "plain",
+   "metric": "real_gdp_growth",
+   "note": ""
+  },
+  {
+   "text": "The real gdp growth was between 3.48% and 4.35% in 2023.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "between_out",
+   "template": "plain",
+   "metric": "real_gdp_growth",
+   "note": ""
+  },
+  {
+   "text": "The real gdp growth was more than 3.38% in 2019.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "over_high",
+   "template": "plain",
+   "metric": "real_gdp_growth",
+   "note": ""
+  },
+  {
+   "text": "The real gdp growth was below 2.08% in 2019.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "under_low",
+   "template": "plain",
+   "metric": "real_gdp_growth",
+   "note": ""
+  },
+  {
+   "text": "The real gdp growth was between 3.12% and 3.9% in 2019.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "between_out",
+   "template": "plain",
+   "metric": "real_gdp_growth",
+   "note": ""
+  },
+  {
+   "text": "The real gdp growth was more than 3.12% in June 2022.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "over_high",
+   "template": "plain",
+   "metric": "real_gdp_growth",
+   "note": ""
+  },
+  {
+   "text": "The real gdp growth was below 1.92% in June 2022.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "under_low",
+   "template": "plain",
+   "metric": "real_gdp_growth",
+   "note": ""
+  },
+  {
+   "text": "The real gdp growth was between 2.88% and 3.6% in June 2022.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "between_out",
+   "template": "plain",
+   "metric": "real_gdp_growth",
+   "note": ""
+  },
+  {
+   "text": "The poverty rate was below 10% in 2023.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "under_low",
+   "template": "plain",
+   "metric": "poverty_rate",
+   "note": ""
+  },
+  {
+   "text": "The poverty rate was between 15% and 18.75% in 2023.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "between_out",
+   "template": "plain",
+   "metric": "poverty_rate",
+   "note": ""
+  },
+  {
+   "text": "The poverty rate was between 14.76% and 18.45% in 2019.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "between_out",
+   "template": "plain",
+   "metric": "poverty_rate",
+   "note": ""
+  },
+  {
+   "text": "The poverty rate was below 10.08% in June 2022.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "under_low",
+   "template": "plain",
+   "metric": "poverty_rate",
+   "note": ""
+  },
+  {
+   "text": "The poverty rate was between 15.12% and 18.9% in June 2022.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "between_out",
+   "template": "plain",
+   "metric": "poverty_rate",
+   "note": ""
+  },
+  {
+   "text": "The poverty rate in Texas was below 10.96% in 2023.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "under_low",
+   "template": "plain",
+   "metric": "poverty_rate",
+   "note": ""
+  },
+  {
+   "text": "The poverty rate in Texas was below 10.88% in 2019.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "under_low",
+   "template": "plain",
+   "metric": "poverty_rate",
+   "note": ""
+  },
+  {
+   "text": "The poverty rate in Ohio was below 10.64% in 2023.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "under_low",
+   "template": "plain",
+   "metric": "poverty_rate",
+   "note": ""
+  },
+  {
+   "text": "The poverty rate in Ohio was between 15.96% and 19.95% in 2023.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "between_out",
+   "template": "plain",
+   "metric": "poverty_rate",
+   "note": ""
+  },
+  {
+   "text": "The poverty rate in Ohio was below 10.48% in 2019.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "under_low",
+   "template": "plain",
+   "metric": "poverty_rate",
+   "note": ""
+  },
+  {
+   "text": "The poverty rate in Ohio was below 10.72% in June 2022.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "under_low",
+   "template": "plain",
+   "metric": "poverty_rate",
+   "note": ""
+  },
+  {
+   "text": "The poverty rate in Ohio was between 16.08% and 20.1% in June 2022.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "between_out",
+   "template": "plain",
+   "metric": "poverty_rate",
+   "note": ""
+  }
+ ]
+}

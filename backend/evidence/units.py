@@ -177,6 +177,7 @@ _NUMBER_RE = re.compile(
     (?P<currency>[$€£])?\s*
     (?P<sign>[-+]|\(\s*(?=[\d.]))?          # leading sign, or an accounting "("
     (?P<number>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)
+    (?P<short>(?-i:[TBM])(?![A-Za-z]))?     # "$34T", "155.9M": a capital, straight after the digits
     \s*
     (?P<scale>quadrillion|trillion|billion|million|thousand|hundred|bn|tn|mn|k)?
     \s*
@@ -284,6 +285,8 @@ def parse_quantity(text: str) -> Optional[Quantity]:
         base = -base
 
     scale_word = (m.group("scale") or "").lower()
+    if not scale_word and m.group("short"):
+        scale_word = {"T": "trillion", "B": "billion", "M": "million"}[m.group("short")]
     multiplier = 1.0
     for word, mult in _SCALE_WORDS:
         if scale_word == word:

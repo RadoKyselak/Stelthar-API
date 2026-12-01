@@ -160,6 +160,7 @@ def read(text: str) -> Optional[Read]:
     if not words or len(words) > 4:
         return None
     food = " ".join(words).strip(" -'").lower()
+    food = re.sub(r"\s+(?:is|are|was|were|equals?)$", "", food)      # "a big mac is 1,000 calories"
     if len(food) < 3:
         return None
     return Read(food=food, nutrient=label, ids=ids, amount=float(m.group("n").replace(",", "")), unit=unit,
@@ -387,14 +388,37 @@ def _unsettled(r: Read, d: Dict[str, Any], assumed: bool, grams: float,
     return False
 
 
+_HOW_MUCH = re.compile(
+    r"^\s*(?:how (?:many|much)|what(?:['’]s| is| are)? the(?: number of)?)\s+(?P<nut>calories|kcals?|protein|sugars?|"
+    r"(?:saturated |total )?fat|carb(?:ohydrate)?s|fib(?:er|re)|sodium|cholesterol|caffeine)\s+"
+    r"(?:(?:is|are|does|do)\s+)?(?:there\s+)?(?:in|of|for|does|do)?\s*(?P<food>.+?)(?:\s+(?:have|has|contain|contains))?"
+    r"[\s?.!]*$", re.I)
+
+
+def asks(text: str) -> Optional[Read]:
+    """"How many calories in a Big Mac": the food and the nutrient asked
+    about, with no amount claimed."""
+    m = _HOW_MUCH.match(" ".join((text or "").split()))
+    if not m or _ADVICE.search(text):
+        return None
+    nut = m.group("nut").lower()
+    food = re.sub(r"^(?:there\s+)?(?:in|of)\s+", "", m.group("food").strip(), flags=re.I)
+    if not food or len(food.split()) > 8:
+        return None
+    article = "" if re.match(r"(?:an?|one|two|three|\d+)\b", food, re.I) else "A "
+    amount = "1 calories" if re.match(r"calor|kcal", nut) else f"1 g of {nut}"
+    return read(f"{article}{food} has {amount}")
+
+
 async def check(text: str, parsed) -> Optional[Verdict]:
     r = read(text)
     if r is None:
-        return None
+        asked = asks(text)
+        return await run(asked, figure_only=True) if asked is not None else None
     return await run(r)
 
 
-async def run(r: Read) -> Optional[Verdict]:
+async def run(r: Read, figure_only: bool = False) -> Optional[Verdict]:
     try:
         picks = await _pick(r)
         if not picks:
@@ -414,7 +438,7 @@ async def run(r: Read) -> Optional[Verdict]:
                 claimed = r.amount * _UNITS[r.unit] / to
                 shown_unit = {"µg": "mcg", "ug": "mcg"}.get(unit, unit)
             official = per100 * grams / 100.0
-            options.append((abs(claimed - official) / official if official else 1.0,
+            options.append((len(options) if figure_only else abs(claimed - official) / official if official else 1.0,
                             d, grams, how, assumed, per100, nname, claimed, official, shown_unit))
         if not options:
             return None
@@ -427,6 +451,24 @@ async def run(r: Read) -> Optional[Verdict]:
     except Exception:  # noqa: BLE001
         logger.exception("Nutrition check failed for %r", r.text[:120])
         return None
+    if figure_only:
+        from claims.verdict import NO_VALUE_IN_CLAIM, NO_VERDICT
+        official_s = _fmt(official, shown_unit)
+        dp = fact("USDA", f"{r.nutrient.capitalize()} in {how}", official_s,
+                  f"https://fdc.nal.usda.gov/food-details/{d['fdcId']}/nutrients",
+                  magnitude=official, basis=f"FoodData Central ({d['dataType']}): {d['description']}",
+                  series_id=str(d["fdcId"]),
+                  rows=[ex_row("Food", d["description"]), ex_row(f"{nname}, per 100 g", f"{per100:g} {shown_unit}"),
+                        ex_row("Portion", how),
+                        ex_row(f"{r.nutrient.capitalize()} in that portion", official_s, cited=True)])
+        from services import charts
+        dp.extra["chart"] = charts.nutrition(d["description"], how, r.nutrient, official, official_s)
+        what = official_s if r.nutrient == "calories" else f"{official_s} of {r.nutrient}"
+        out = verdict(NO_VERDICT, f"USDA FoodData Central (\u201c{d['description']}\u201d): {how} has {what}.", [dp],
+                      caveats=([f"No size was named; USDA's weight for {how} is used."] if assumed else [])
+                      + ["Amounts vary with size, variety and preparation."], confidence=MEDIUM)
+        out.reason = NO_VALUE_IN_CLAIM
+        return out
     rel = (claimed - official) / official if official else (0.0 if claimed == 0 else 1.0)
     if r.comparator == "greater than":
         outcome = SUPPORTED if official > claimed else (MOSTLY_ACCURATE if rel <= 0.1 else CONTRADICTED)
@@ -460,6 +502,9 @@ async def run(r: Read) -> Optional[Verdict]:
               series_id=str(d["fdcId"]),
               rows=[ex_row("Food", food_name), ex_row(f"{nname}, per 100 g", f"{per100:g} {shown_unit}"),
                     ex_row("Portion", how), ex_row(f"{r.nutrient.capitalize()} in that portion", official_s, cited=True)])
+    from services import charts
+    dp.extra["chart"] = charts.nutrition(food_name, how, r.nutrient, official, official_s,
+                                         claim=claimed, claim_shown=_fmt(claimed, shown_unit))
     caveats = []
     if assumed:
         caveats.append(f"The claim names no size; USDA's weight for {how} is used.")

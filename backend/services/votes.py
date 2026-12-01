@@ -435,10 +435,18 @@ def _vote_rows(v: dict, cited: str):
     return rows
 
 
-def _vote_fact(v: dict, label: str, official: str) -> Any:
-    return fact("SENATE" if v["chamber"] == UPPER else "HOUSE CLERK", label, official, v["url"],
-                year=int((v["date"] or "0")[:4] or 0) or None, record_date=v["date"] or "",
-                basis=f"{v['chamber']} roll call vote", rows=_vote_rows(v, official), note=ONLY_ROLL_CALL)
+def vote_chart(v: dict, pick=()) -> dict:
+    """The roll call seat by seat (services/charts.py)."""
+    from services import charts
+    return charts.chamber(v, pick)
+
+
+def _vote_fact(v: dict, label: str, official: str, pick=()) -> Any:
+    dp = fact("SENATE" if v["chamber"] == UPPER else "HOUSE CLERK", label, official, v["url"],
+              year=int((v["date"] or "0")[:4] or 0) or None, record_date=v["date"] or "",
+              basis=f"{v['chamber']} roll call vote", rows=_vote_rows(v, official), note=ONLY_ROLL_CALL)
+    dp.extra["chart"] = vote_chart(v, pick)
+    return dp
 
 
 # ------------------------------------------------------------------ judging
@@ -469,7 +477,7 @@ def _judge_member(r: Read, votes: List[dict], subject: str) -> Optional[Verdict]
     if r.year and v["date"] and int(v["date"][:4]) != r.year:
         good = False
         line += f" The vote was in {v['date'][:4]}, not {r.year}."
-    dp = _vote_fact(v, f"{who} on {subject}", cast)
+    dp = _vote_fact(v, f"{who} on {subject}", cast, pick=[m])
     return verdict(SUPPORTED if good else CONTRADICTED, line, [dp], caveats=caveats, claimed=r.direction)
 
 
@@ -669,6 +677,139 @@ def topic(text: str) -> bool:
     return bool(_party_read(t, voted.start()) or _member_before(t, voted.start()))
 
 
+# ------------------------------------------------------------------ the record itself
+
+_ASKS_FOR_RECORD = re.compile(r"\b(?:how|who|which|what)\b.{0,60}\bvot\w+|\bvot(?:e|es|ed|ing)\s+on\b|"
+                              r"\broll[- ]call\b|\bvote (?:count|tally|total|breakdown|results?)\b|\bthe vote\b", re.I)
+_BY_NUMBER = re.compile(r"\bsenate\b.{0,24}?\bvote\s+(?:no\.?\s*|number\s+|#\s*)?(\d{1,3})\b.{0,30}?\b((?:19|20)\d{2})\b",
+                        re.I)
+_SENATE_ACTED = re.compile(r"\bsenate\b.{0,40}\b(?:vot\w+|pass(?:ed|es)?)\b|\b(?:vot\w+|pass(?:ed|es)?)\b.{0,40}\bsenate\b",
+                           re.I)
+_UNNAMED = re.compile(r"\b(?:today|tonight|yesterday|this week|last night|recent(?:ly)?|latest|just|the bill|a bill|"
+                      r"that bill|this bill|any(?:thing| bills?)|something)\b", re.I)
+
+
+def _record_lines(v: dict, subject: str) -> str:
+    parts = []
+    for p in ("D", "R", "I"):
+        c = _counts(v, p)
+        if sum(c.values()):
+            away = c[rollcall.NOT_VOTING] + c[rollcall.PRESENT]
+            parts.append(f"{_party_name(p)} {c[rollcall.YEA]} for and {c[rollcall.NAY]} against"
+                         + (f" ({away} not voting)" if away else ""))
+    return (f"In the {v['chamber']} roll call of {_show_day(v['date'])} on {subject}: {_outcome(v)}. "
+            + "; ".join(parts) + ".")
+
+
+def _record(votes_: List[dict], subject: str, state: str = "") -> Optional[Verdict]:
+    """A roll call as an answer in itself: the tally, by party, and one
+    state's members when a state is named."""
+    from claims.verdict import NO_VALUE_IN_CLAIM, NO_VERDICT
+    if not votes_:
+        return None
+    lines, dps = [], []
+    for v in votes_:
+        line = _record_lines(v, subject)
+        mine = [m for m in v["members"] if state and (m.get("state") or "").upper() == state] \
+            if v["chamber"] == UPPER else []
+        if state:
+            if mine and v["chamber"] == UPPER:
+                line += " " + "; ".join(f"{_show_member(m, v['chamber'], m['last'])} voted "
+                                        f"{'for' if m['vote'] == rollcall.YEA else 'against' if m['vote'] == rollcall.NAY else m['vote'].lower()}"
+                                        for m in mine) + "."
+        lines.append(line)
+        dps.append(_vote_fact(v, f"{v['chamber']} vote on {subject}", _tally(v), pick=mine))
+    out = verdict(NO_VERDICT, " ".join(lines), dps, caveats=[ONLY_ROLL_CALL])
+    out.reason = NO_VALUE_IN_CLAIM
+    return out
+
+
+async def _by_number(text: str) -> Optional[Verdict]:
+    m = _BY_NUMBER.search(text)
+    if not m:
+        return None
+    congress, session = rollcall.session_of(int(m.group(2)))
+    v = await rollcall.vote(rollcall.senate_vote_url(congress, session, int(m.group(1))))
+    if not v:
+        return None
+    subject = " ".join((v.get("title") or v.get("question") or f"vote {v['number']}").split())[:140]
+    return _record([v], subject)
+
+
+async def _bill_record(text: str) -> Optional[Verdict]:
+    """"How did the Senate vote on the Inflation Reduction Act", "who voted
+    against the CHIPS Act": the passage vote, not a claim about it."""
+    from services import bills
+    if not _ASKS_FOR_RECORD.search(text):
+        return None
+    ref = bills._ref(text)
+    if ref is None or ref.level != "federal":
+        return None
+    rec, _ = await bills._federal(ref)
+    if rec is None:
+        return None
+    files = _passage_votes(await congress.actions(ref.congress, ref.kind, ref.number))
+    named = [ch for ch in (UPPER, LOWER) if re.search(rf"\b{ch}\b", text, re.I)
+             or (ch == UPPER and re.search(r"\bsenators?\b", text, re.I))
+             or (ch == LOWER and re.search(r"\brepresentatives?\b|\bcongress(?:man|woman)\b", text, re.I))]
+    wanted = [ch for ch in (named or [UPPER, LOWER]) if ch in files]
+    votes_ = [v for v in await asyncio.gather(*(rollcall.vote(files[ch]) for ch in wanted)) if v]
+    subject = f"{rec.label}, the {rec.title}" if rec.title and len(rec.title) <= 90 else rec.label
+    from claims.geography import USPS, resolve_geography
+    g = resolve_geography(text[:ref.span[0]] + " " + text[ref.span[1]:]) if ref.span else None
+    state = next((k for k, name in USPS.items() if g is not None and g.level == "state"
+                  and name == g.name.lower()), "")
+    return _record(votes_, subject, state)
+
+
+async def _recent(text: str) -> Optional[Verdict]:
+    """"Did the Senate vote on the bill today": no bill is named, so the
+    Senate's recorded votes of that day are listed, each one tap from its
+    own record. (The House Clerk publishes no list this reads yet.)"""
+    from datetime import timedelta
+    from claims.verdict import NO_VERDICT, WHICH_ONE
+    if not (_SENATE_ACTED.search(text) and _UNNAMED.search(text)):
+        return None
+    today = date.today()
+    cong, session = rollcall.session_of(today.year)
+    menu = await rollcall.senate_menu(cong, session)
+    if not menu and session == 2:
+        menu = await rollcall.senate_menu(cong, 1)
+    days = sorted({v["date"] for v in menu if v["date"]}, reverse=True)
+    if not days:
+        return None
+    low = text.lower()
+    asked = today if re.search(r"\btoday\b|\btonight\b|\bjust\b", low) else \
+        today - timedelta(days=1) if re.search(r"\byesterday\b|\blast night\b", low) else None
+    target = asked.isoformat() if asked and asked.isoformat() in days else days[0]
+    on = sorted((v for v in menu if v["date"] == target), key=lambda v: -v["number"])
+    lead = ""
+    if asked and asked.isoformat() != target:
+        lead = (f"The Senate's list shows no recorded vote on {_show_day(asked.isoformat())} so far. "
+                f"Its most recent were on {_show_day(target)}. ")
+    year = target[:4]
+    choices, rows, said = [], [], []
+    for v in on[:8]:
+        what = " ".join(x for x in (v["question"], v["issue"]) if x) or v["title"][:60]
+        label = f"Vote {v['number']}: {what} \u2014 {v['result']}, {v['yea']}\u2013{v['nay']}"
+        choices.append({"label": label[:140], "query": f"Senate roll call vote {v['number']} in {year}"})
+        rows.append(ex_row(f"Vote {v['number']}", f"{what}: {v['result']} ({v['yea']}\u2013{v['nay']})"))
+        said.append(f"{what} ({v['result'].lower()}, {v['yea']}\u2013{v['nay']})")
+    head = (f"{lead}The Senate held {len(on)} recorded vote{'s' if len(on) != 1 else ''} on {_show_day(target)}: "
+            + "; ".join(said) + ".")
+    if rows:
+        rows[0] = ex_row(rows[0]["label"], rows[0]["value"], cited=True) if isinstance(rows[0], dict) else rows[0]
+    dp = fact("SENATE", f"Senate recorded votes, {_show_day(target)}", f"{len(on)} recorded votes",
+              f"https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_{cong}_{on[0]['session']}.htm",
+              year=int(year), record_date=target, basis="Senate list of roll call votes", rows=rows)
+    dp.extra["choices"] = choices
+    out = verdict(NO_VERDICT, head, [dp], caveats=[
+        "No bill is named, so the day's recorded votes are listed. Voice votes and unanimous consent leave no "
+        "roll call and are not in this list."])
+    out.reason = WHICH_ONE
+    return out
+
+
 async def check(text: str, parsed=None) -> Optional[Verdict]:
     try:
         t = " ".join((text or "").split())
@@ -681,6 +822,10 @@ async def check(text: str, parsed=None) -> Optional[Verdict]:
             return judge_all(reads, votes_, subject)
         if loose is not None and (loose.kind == "confirm" or loose.nominee):
             return await _check_confirm(loose)
+        for other in (_by_number, _bill_record, _recent):
+            got_ = await other(t)
+            if got_ is not None:
+                return got_
     except SourceUnavailable as e:
         logger.warning("vote check skipped for %r: %s", text[:80], e)
     except Exception:  # noqa: BLE001 — never fail a request over this check

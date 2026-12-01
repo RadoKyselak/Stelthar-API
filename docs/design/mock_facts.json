@@ -1,0 +1,308 @@
+{
+ "ira": {
+  "label": "H.R. 5376 (117th Congress)",
+  "title": "Inflation Reduction Act",
+  "votes": {
+   "House": {
+    "date": "2022-08-12",
+    "number": 420,
+    "yea": 220,
+    "nay": 207,
+    "result": "Passed",
+    "parties": {
+     "D": {
+      "Yea": 220,
+      "Nay": 0,
+      "Present": 0,
+      "Not Voting": 0
+     },
+     "R": {
+      "Yea": 0,
+      "Nay": 207,
+      "Present": 0,
+      "Not Voting": 4
+     },
+     "I": {
+      "Yea": 0,
+      "Nay": 0,
+      "Present": 0,
+      "Not Voting": 0
+     }
+    },
+    "tx": [],
+    "wv": []
+   },
+   "Senate": {
+    "date": "2022-08-07",
+    "number": 325,
+    "yea": 50,
+    "nay": 50,
+    "result": "Bill Passed (50-50, Vice President of the United States, voted Yea)",
+    "parties": {
+     "D": {
+      "Yea": 48,
+      "Nay": 0,
+      "Present": 0,
+      "Not Voting": 0
+     },
+     "R": {
+      "Yea": 0,
+      "Nay": 50,
+      "Present": 0,
+      "Not Voting": 0
+     },
+     "I": {
+      "Yea": 2,
+      "Nay": 0,
+      "Present": 0,
+      "Not Voting": 0
+     }
+    },
+    "tx": [
+     [
+      "Cornyn",
+      "R",
+      "Nay"
+     ],
+     [
+      "Cruz",
+      "R",
+      "Nay"
+     ]
+    ],
+    "wv": [
+     [
+      "Capito",
+      "R",
+      "Nay"
+     ],
+     [
+      "Manchin",
+      "D",
+      "Yea"
+     ]
+    ]
+   }
+  }
+ },
+ "iija": {
+  "label": "H.R. 3684 (117th Congress)",
+  "title": "Infrastructure Investment and Jobs Act",
+  "votes": {
+   "House": {
+    "date": "2021-11-05",
+    "number": 369,
+    "yea": 228,
+    "nay": 206,
+    "result": "Passed",
+    "parties": {
+     "D": {
+      "Yea": 215,
+      "Nay": 6,
+      "Present": 0,
+      "Not Voting": 0
+     },
+     "R": {
+      "Yea": 13,
+      "Nay": 200,
+      "Present": 0,
+      "Not Voting": 0
+     },
+     "I": {
+      "Yea": 0,
+      "Nay": 0,
+      "Present": 0,
+      "Not Voting": 0
+     }
+    },
+    "tx": [],
+    "wv": []
+   },
+   "Senate": {
+    "date": "2021-08-10",
+    "number": 314,
+    "yea": 69,
+    "nay": 30,
+    "result": "Bill Passed (69-30)",
+    "parties": {
+     "D": {
+      "Yea": 48,
+      "Nay": 0,
+      "Present": 0,
+      "Not Voting": 0
+     },
+     "R": {
+      "Yea": 19,
+      "Nay": 30,
+      "Present": 0,
+      "Not Voting": 1
+     },
+     "I": {
+      "Yea": 2,
+      "Nay": 0,
+      "Present": 0,
+      "Not Voting": 0
+     }
+    },
+    "tx": [
+     [
+      "Cornyn",
+      "R",
+      "Nay"
+     ],
+     [
+      "Cruz",
+      "R",
+      "Nay"
+     ]
+    ],
+    "wv": [
+     [
+      "Capito",
+      "R",
+      "Yea"
+     ],
+     [
+      "Manchin",
+      "D",
+      "Yea"
+     ]
+    ]
+   }
+  }
+ },
+ "chips_law": "H.R. 4346 (117th Congress) was signed into law as Public Law 117-167 on August 9, 2022.",
+ "chips_pass": "H.R. 4346 (117th Congress) passed the House on July 28, 2021 (215\u2013207). H.R. 4346 (117th Congress) passed the Senate on June 22, 2022.",
+ "menu": [
+  {
+   "congress": 119,
+   "session": 2,
+   "number": 280,
+   "date": "2026-11-30",
+   "issue": "PN1272-13",
+   "question": "On the Nomination",
+   "result": "Confirmed",
+   "yea": 59,
+   "nay": 36,
+   "title": "Confirmation: Kyle Frederick Reardon, of Alaska, to be U.S. District Judge for the District of Alaska"
+  },
+  {
+   "congress": 119,
+   "session": 2,
+   "number": 279,
+   "date": "2026-11-20",
+   "issue": "PN1272-10",
+   "question": "On the Cloture Motion",
+   "result": "Agreed to",
+   "yea": 45,
+   "nay": 33,
+   "title": "Motion to Invoke Cloture: Jesus A. Osete to be U.S. District Judge for the Western District of Missouri"
+  },
+  {
+   "congress": 119,
+   "session": 2,
+   "number": 278,
+   "date": "2026-11-20",
+   "issue": "PN1272-8",
+   "question": "On the Cloture Motion",
+   "result": "Agreed to",
+   "yea": 48,
+   "nay": 31,
+   "title": "Motion to Invoke Cloture: Peter M. Mansfield to be U.S. District Judge for the Eastern District of Louisiana"
+  },
+  {
+   "congress": 119,
+   "session": 2,
+   "number": 277,
+   "date": "2026-11-20",
+   "issue": "PN1272-7",
+   "question": "On the Cloture Motion",
+   "result": "Agreed to",
+   "yea": 47,
+   "nay": 35,
+   "title": "Motion to Invoke Cloture: Robert E. Long, Jr., to be U.S. District Judge for the Middle District of Florida"
+  }
+ ],
+ "latest": {
+  "number": 280,
+  "date": "2026-11-30",
+  "title": "Confirmation: Kyle Frederick Reardon, of Alaska, to be U.S. District Judge for the District of Alaska",
+  "result": "Nomination Confirmed (59-36)",
+  "yea": 59,
+  "nay": 36,
+  "parties": {
+   "D": {
+    "Yea": 9,
+    "Nay": 35,
+    "Present": 0,
+    "Not Voting": 1
+   },
+   "R": {
+    "Yea": 49,
+    "Nay": 0,
+    "Present": 0,
+    "Not Voting": 4
+   },
+   "I": {
+    "Yea": 1,
+    "Nay": 1,
+    "Present": 0,
+    "Not Voting": 0
+   }
+  }
+ },
+ "states_2023": {
+  "AL": 2.5,
+  "AK": 4.3,
+  "AZ": 3.7,
+  "AR": 3.2,
+  "CA": 4.7,
+  "CO": 3.3,
+  "CT": 3.2,
+  "DE": 3.9,
+  "DC": 4.9,
+  "FL": 2.9,
+  "GA": 3.2,
+  "HI": 2.9,
+  "ID": 3.2,
+  "IL": 4.5,
+  "IN": 3.4,
+  "IA": 3.0,
+  "KS": 2.9,
+  "KY": 4.2,
+  "LA": 3.7,
+  "ME": 2.6,
+  "MD": 2.2,
+  "MA": 3.5,
+  "MI": 3.9,
+  "MN": 2.8,
+  "MS": 3.1,
+  "MO": 3.1,
+  "MT": 2.7,
+  "NE": 2.3,
+  "NV": 5.1,
+  "NH": 2.3,
+  "NJ": 4.3,
+  "NM": 3.7,
+  "NY": 4.0,
+  "NC": 3.5,
+  "ND": 2.0,
+  "OH": 3.7,
+  "OK": 3.1,
+  "OR": 3.8,
+  "PA": 3.7,
+  "PR": 5.9,
+  "RI": 3.0,
+  "SC": 3.0,
+  "SD": 1.8,
+  "TN": 3.3,
+  "TX": 4.0,
+  "UT": 2.7,
+  "VT": 1.9,
+  "VA": 2.7,
+  "WA": 4.2,
+  "WV": 3.9,
+  "WI": 2.8,
+  "WY": 2.9
+ }
+}

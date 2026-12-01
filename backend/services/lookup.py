@@ -106,6 +106,9 @@ class LookupResult:
     # The rules found nothing, and an explicit search (Enter / Find) would
     # have Claude look through the datasets.
     deeper: bool = False
+    # The same answer as a full claim check (display block and all), when the
+    # query was answered by one: a client that can draw it shows that instead.
+    check: Optional[Dict[str, Any]] = None
 
 
 def _suggest(query: str, limit: int = 5) -> List[Dict[str, str]]:
@@ -159,6 +162,18 @@ _FILLER = re.compile(
     r"current|currently|latest|today|now|recent|annual|yearly|monthly|average|avg|"
     r"total|number|estimate|estimated|rate|data|stats|statistics|official|how|much|many)\b",
     re.IGNORECASE)
+
+
+# Words a question is asked with, and names of people: never where a figure is for.
+_NOT_A_PLACE = re.compile(
+    r"\b(?:bad|good|high|low|crazy|still|really|so|too|very|did|does|do|is|are|was|were|has|have|vs|versus|under|"
+    r"during|since|before|after|when|lower|lowered|raise|raised|up|down|going|rising|falling|right|rn|now|today|"
+    r"trump|biden|obama|bush|clinton|reagan|harris|vance|president|administration|compared|than|and|or|not|"
+    r"people|americans|percent|percentage|share|true|real|that|this|it|there|get|got|go|went|with|to|by|on|"
+    r"cost|costs|price|prices|pay|paid|year|years|month|months|last|past|ago|ever|been|be|will|can|should|"
+    r"my|our|your|i|we|you|they|a|an)\b", re.IGNORECASE)
+_MONTH_WORD = re.compile(r"\b(january|february|march|april|may|june|july|august|september|october|november|"
+                         r"december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\b\.?", re.IGNORECASE)
 
 
 def _with_state(rest: str) -> str:
@@ -215,6 +230,8 @@ def _place_in_query(text: str, parsed, spec: MetricSpec) -> Optional[Geography]:
         rest = re.sub(rf"\b{re.escape(term.lower())}\b", " ", rest)
     rest = re.sub(r"['\u2019]s\b", " ", rest)
     rest = _FILLER.sub(" ", rest)
+    rest = _MONTH_WORD.sub(" ", rest)       # "inflation rate june 2022": June is when, not where
+    rest = _NOT_A_PLACE.sub(" ", rest)      # "how bad is the debt", "gas prices trump vs biden"
     rest = re.sub(r"[^\w\s,.-]", " ", rest)
     rest = re.sub(r"\s+,", ",", " ".join(rest.split())).strip(" ,.-")
     if not rest:
@@ -252,7 +269,8 @@ def _found(text: str, found: List[Datapoint], accessed: Optional[date]) -> Looku
         query=text, ok=True,
         metric=best.metric, label=best.label,
         value=best.display_value(),
-        headline=f"{best.label}: {best.display_value()} — {best.observed.describe()}",
+        headline=(f"{best.label}{'' if best.geography.level == 'nation' else ' in ' + best.geography.name}: "
+                  f"{best.display_value()} — {best.observed.describe()}"),
         citations=render(best, accessed=accessed),
         evidence=_to_evidence(best),
         also=[_to_evidence(d) for d in found[1:4]],
@@ -312,10 +330,47 @@ async def lookup(query: str, accessed: Optional[date] = None, *, deep: bool = Fa
     Claude looks through the same government datasets with tools. The
     figure is still read from the agency; Claude only finds it."""
     started = time.monotonic()
-    r = await _by_rules(query, accessed)
     text = (query or "").strip()
+    if _asks_for_a_record(text):
+        # "How did the Senate vote on the Inflation Reduction Act" names a
+        # bill, not inflation: the record is looked up, never a statistic.
+        free = await _free_check(text, client_ip) if deep else None
+        if free is not None:
+            free.elapsed_seconds = round(time.monotonic() - started, 2)
+            return free
+        if not deep:
+            return LookupResult(query=text, ok=False, reason=METRIC_UNKNOWN, deeper=True,
+                                headline="Press Enter to look this up in the record.")
+    r = await _by_rules(query, accessed)
+    if not r.ok:
+        # "How much are eggs", "how much is gas": a price asked for in plain words.
+        priced = re.match(r"^\s*how much (?:is|are|does|do|for)\s+(?:an?\s+|the\s+)?(.+?)(?:\s+cost)?(?:\s+(?:right\s+)?"
+                          r"now|\s+today|\s+rn)?[\s?.!]*$", text, re.I)
+        if priced:
+            for form in (f"price of {priced.group(1)}", f"{priced.group(1)} price"):
+                again = await _by_rules(form, accessed)
+                if again.ok:
+                    return again
+    if not r.ok and text and len(text.split()) <= 12:
+        # "inflaton rate 2023": one slip in a measure's or a state's name.
+        from claims import question
+        fixed, typos = question.fix_typos(text)
+        if typos:
+            again = await _by_rules(fixed, accessed)
+            if again.ok:
+                again.note = "Showing " + ", ".join(f"\u201c{b}\u201d for \u201c{a}\u201d" for a, b in typos) + "."
+                return again
     if r.ok or not text or r.reason in _FINAL or parse_claim(text).year_is_future:
         return r
+    if deep:
+        # Whatever the free checks can answer, they answer before any paid
+        # step: a question about a record ("did the fda ban red dye", "who
+        # voted against the infrastructure bill", "how many calories in a
+        # big mac") or about a direction ("is rent going up").
+        free = await _free_check(text, client_ip)
+        if free is not None:
+            free.elapsed_seconds = round(time.monotonic() - started, 2)
+            return free
     if deep and reads_as_claim(text):
         # Extension 2.1.2 and older send any text without a figure here,
         # including highlighted sentences: those get the claim check.
@@ -351,6 +406,48 @@ async def lookup(query: str, accessed: Optional[date] = None, *, deep: bool = Fa
                 + ("" if found.exact else " It is the closest official measure, not an exact match."))
     out.elapsed_seconds = round(time.monotonic() - started, 2)
     return out
+
+
+def _asks_for_a_record(text: str) -> bool:
+    """A named bill, a vote, a nutrient in a food: answered by a record."""
+    from claims import question
+    from services import bills, nutrition, votes
+    t = question.proper(" ".join((text or "").split()))
+    if not t:
+        return False
+    try:
+        from services import derived
+        return bool(bills._ref(t) is not None or votes._ASKS_FOR_RECORD.search(t) or nutrition.asks(t)
+                    or derived._JOBS_ASKED.search(t))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+async def _free_check(text: str, client_ip: Optional[str]) -> Optional[LookupResult]:
+    """The claim check on agency data alone, as a lookup card. None when it
+    settles nothing, so the next step can try."""
+    from claims.verdict import NO_VALUE_IN_CLAIM, NO_VERDICT, WHICH_ONE
+    from services.verify_v2 import to_response_dict as check_dict, verify
+    try:
+        v = await verify(text, allow_grounding=False, client_ip=client_ip)
+    except Exception:  # noqa: BLE001
+        logger.exception("Free check failed for %r", text[:120])
+        return None
+    if v.verdict == NO_VERDICT and not (v.reason in (NO_VALUE_IN_CLAIM, WHICH_ONE) and v.evidence):
+        return None
+    d = check_dict(v)
+    ev = (v.evidence or [{}])[0] or {}
+    label = d["display"]["verdict"]["label"]
+    value = v.official_value or ev.get("value_display") or label
+    if v.verdict != NO_VERDICT:
+        value = label
+    return LookupResult(
+        query=text, ok=True, label=ev.get("label") or label, value=str(value)[:60], headline=v.headline,
+        note=v.headline, metric=ev.get("metric"),
+        citations={"agency": ev.get("source") or "", "url": ev.get("source_url") or "",
+                   "attribution": ev.get("source") or "Official record",
+                   "caveat": (v.caveats or [""])[0]},
+        check=d)
 
 
 async def _web_answer(text: str, client_ip: Optional[str]) -> Optional[LookupResult]:
@@ -567,4 +664,5 @@ def to_response_dict(r: LookupResult) -> Dict[str, Any]:
         "elapsed_seconds": r.elapsed_seconds,
         "note": r.note,
         "deeper": r.deeper,
+        "check": getattr(r, "check", None),
     }
