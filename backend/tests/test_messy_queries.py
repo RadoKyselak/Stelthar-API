@@ -116,7 +116,13 @@ async def test_a_judgment_gets_the_figures_and_no_verdict(monkeypatch):
 
 
 async def test_a_prediction_is_not_answered_from_the_record(monkeypatch):
-    assert await _context(monkeypatch, "Unemployment will go up next year and that is bad", [4.0] * 16) is None
+    v = await _context(monkeypatch, "Unemployment will go up next year", [4.0] * 16)
+    assert v.verdict == NO_VERDICT and not v.evidence and "has not happened yet" in v.headline
+
+
+async def test_a_judgment_about_a_figure_is_declined_not_answered_with_it(monkeypatch):
+    v = await _context(monkeypatch, "Is raising the minimum wage a good idea", [7.25] * 16)
+    assert v.verdict == NO_VERDICT and not v.evidence and "judgment" in v.headline
 
 
 async def test_a_stated_figure_is_left_to_the_ordinary_check(monkeypatch):

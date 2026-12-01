@@ -182,3 +182,89 @@ def test_any_and_nobody_count_every_member():
 def test_a_law_with_jobs_in_its_name_is_not_a_jobs_count():
     assert derived._JOBS_ASKED.search("Was the Tax Cuts and Jobs Act signed by Obama") is None
     assert derived._JOBS_ASKED.search("How many jobs were added under Obama")
+
+
+# ------------------------------------------------------------------ what real fact-checked claims say
+
+async def test_a_stretch_of_time_limits_the_record(monkeypatch):
+    _series(monkeypatch, UNRATE=UNEMPLOYMENT)        # the spike is in March and April 2023
+    during = await _check("unemployment never went above 10 percent under biden")
+    assert during.verdict == CONTRADICTED and "under Biden (January 2021 to January 2025)" in during.headline
+    since = await _check("has unemployment ever been above 10 percent since 2024")
+    assert since.verdict == CONTRADICTED and "in any month since 2024" in since.headline, since.headline
+    w = whole_record.window("was inflation ever above 10% in the 1980s")
+    assert w.said == "in the 1980s" and w.spans == [(date(1980, 1, 1), date(1990, 1, 1))]
+    assert whole_record.window("gas has been over $5 during covid").said.startswith("during the COVID-19")
+
+
+async def test_a_past_year_against_another_is_not_now_against_then(monkeypatch):
+    _series(monkeypatch, UNRATE=UNEMPLOYMENT)
+    s = "Unemployment rose in 2024 compared to 2023"
+    assert await whole_record._compare_time(s, parse_claim(s)) is None
+
+
+async def test_below_zero_is_a_threshold(monkeypatch):
+    index = _months(date(2020, 1, 1), [100.0] * 12 + [99.0] * 12 + [103.0] * 12)       # -1%, then +4%
+    _series(monkeypatch, CPIAUCNS=index)
+    v = await _check("has inflation ever been negative")
+    assert v.verdict == SUPPORTED and "below zero in 12 months" in v.headline, v.headline
+
+
+async def test_a_run_of_months_is_counted(monkeypatch):
+    _series(monkeypatch, UNRATE=_months(date(2024, 1, 1), [4.0, 4.5, 4.4, 4.3, 4.2, 4.1, 4.0, 3.9]))
+    yes = await _check("unemployment has fallen for six straight months")
+    no = await _check("unemployment has fallen for 9 months in a row")
+    assert yes.verdict == SUPPORTED and "fallen for 6 straight months" in yes.headline, yes.headline
+    assert no.verdict == CONTRADICTED
+
+
+async def test_the_month_a_president_took_office(monkeypatch):
+    today = date.today()
+    index = _months(date(today.year - 12, 1, 1), [100.0 * 1.002 ** i for i in range(12 * 13)])
+    _series(monkeypatch, CPIAUCNS=index)
+    v = await _check('Trump said he "inherited the worst inflation in American history."')
+    assert v is not None and "when Trump took office" in v.headline and "January 2025" in v.headline, v and v.headline
+
+
+async def test_a_count_that_grows_with_the_population_says_so(monkeypatch):
+    _series(monkeypatch, PAYEMS=_months(date(2010, 1, 1), [130000 + 100 * i for i in range(190)]))
+    v = await _check('"More Americans are working today than at any time in the history of our country."')
+    assert v.verdict == SUPPORTED and "usual state" in v.caveats[0], v.caveats
+
+
+def test_a_quotation_is_checked_as_what_was_said():
+    assert question.unquoted('Trump said he "inherited the worst inflation in American history."') == \
+        "Trump inherited the worst inflation in American history."
+    assert question.unquoted("The unemployment rate was 3.6% in 2023.") == "The unemployment rate was 3.6% in 2023."
+    assert question.as_statement("Sen. jon husted voted for it").statement.startswith("Sen. Jon")
+
+
+@pytest.mark.parametrize("text,metric,value,blocked", [
+    ("The poverty rate is under 15 percent", "poverty_rate", 15.0, False),
+    ("The deficit was over a trillion dollars in 2022", "federal_deficit", 1e12, False),
+    ("He inherited the worst inflation in history", "inflation_rate", None, False),
+    ("Tuition inflation was 10% in 2022", "inflation_rate", 10.0, True),
+    ("500,000 jobs were added in March 2025", "jobs_added", 500000.0, False),
+])
+def test_wording_that_was_misread(text, metric, value, blocked):
+    p = parse_claim(text)
+    assert p.metric is not None and p.metric.metric.startswith(metric.split("_")[0]), p.metric
+    assert (p.claimed_value.magnitude if p.claimed_value else None) == value
+    assert not p.has_unresolved_period and bool(p.structured_blocker) == blocked, p.structured_blocker
+
+
+@pytest.mark.parametrize("text,verdict", [
+    ("Unemployment was around 5 percent in 2023", CONTRADICTED),       # 3.6: "around" is not 0 to 10
+    ("Unemployment was around 4 percent in 2023", "Mostly accurate"),
+    ("Unemployment was about 3.6% in 2023", SUPPORTED),
+    ("Unemployment was roughly 3.9% in 2023", CONTRADICTED),
+])
+def test_a_hedged_rate_is_still_held_to_its_digits(text, verdict):
+    from claims.verdict import assess
+    from evidence.datapoint import Datapoint, Geography, Period
+    from evidence.units import PERCENT, Quantity
+    dp = Datapoint(quantity=Quantity(magnitude=3.6, family=PERCENT, raw="3.6"), metric="unemployment_rate",
+                   label="Unemployment rate", observed=Period(year=2023, basis="annual average"),
+                   geography=Geography.national(), source="BLS", source_url="https://data.bls.gov/",
+                   series_id="LNU04000000", raw_value="3.6", extra={})
+    assert assess(parse_claim(text), [dp]).verdict == verdict

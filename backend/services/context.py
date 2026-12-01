@@ -270,6 +270,17 @@ async def _economy(word: str) -> Optional[Verdict]:
 async def check(text: str, parsed) -> Optional[Verdict]:
     """An answer from the series for a line that states no figure, or None."""
     try:
+        about_a_figure = parsed.metric is not None or bool(re.search(r"\beconomy\b|\beconomic\b", text, re.I))
+        if about_a_figure and parsed.claimed_value is None and not parsed.year_is_future:
+            from claims.verdict import NOT_EMPIRICAL, PERIOD_UNAVAILABLE
+            if question.asks_judgment(text):
+                return Verdict(verdict=NO_VERDICT, confidence=MEDIUM, reason=NOT_EMPIRICAL, headline=(
+                    "That asks for a judgment or a cause, which no official figure settles. "
+                    "Ask for the figure itself, or state a claim with a number."))
+            if question.asks_future(text) and parsed.year is None:
+                return Verdict(verdict=NO_VERDICT, confidence=MEDIUM, reason=PERIOD_UNAVAILABLE, headline=(
+                    "That has not happened yet, so no official record can answer it. "
+                    "Ask what the figure is now, or how it has moved."))
         if parsed.claimed_value is not None or parsed.year is not None or parsed.month is not None \
                 or parsed.quarter is not None or parsed.year_is_future:
             if not (_KEEPING_UP.search(text) and parsed.claimed_value is None):

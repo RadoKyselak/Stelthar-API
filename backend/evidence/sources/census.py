@@ -31,8 +31,8 @@ from config.constants import API_TIMEOUTS, RATE_LIMIT_QUOTAS
 from evidence.cache import TTL_IMMUTABLE, cached
 from evidence.datapoint import ANNUAL, Datapoint, Geography, Period
 from evidence.sources import SourceUnavailable
-from evidence.excerpt import moe_excerpt, units_for
-from evidence.units import Quantity, parse_number
+from evidence.excerpt import make as make_excerpt, moe_excerpt, row as ex_row, units_for
+from evidence.units import PERCENT, Quantity, parse_number
 from utils.rate_limiter import get_quota_limiter
 from utils.urls import public_url
 
@@ -215,3 +215,90 @@ async def fetch(spec, year: Optional[int], geography: Optional[Geography]) -> Li
         if dp:
             return [dp]
     return []
+
+
+# ------------------------------------------------------------------ official poverty rate
+
+_HISTPOV = "https://api.census.gov/data/timeseries/poverty/histpov2"
+
+
+async def official_poverty(year: int) -> Optional[Datapoint]:
+    """The official poverty rate (Current Population Survey, ASEC), the figure
+    Census's September report headlines: 11.1% for 2023, against the American
+    Community Survey's 12.5% that the wired series reports. From Census's
+    Historical Poverty Table 2. None when the year has two rows (a year
+    published under an old and a new method), since neither can be chosen."""
+    params = {"get": "PCTPOV,POV,POP,YEAR", "for": "us:*", "time": str(year), "RACE": "1"}
+    if CENSUS_API_KEY:
+        params["key"] = CENSUS_API_KEY
+
+    async def _load():
+        await _limiter.acquire()
+        try:
+            async with httpx.AsyncClient(timeout=API_TIMEOUTS.CENSUS, follow_redirects=False) as client:
+                r = await client.get(_HISTPOV, params=params)
+        except httpx.HTTPError as e:
+            raise SourceUnavailable("CENSUS", f"request failed: {e}") from e
+        if r.status_code in (301, 302, 303, 307, 308):
+            raise SourceUnavailable("CENSUS", "API key missing or invalid")
+        if r.status_code != 200:
+            return None
+        try:
+            data = r.json()
+        except ValueError:
+            return None
+        return data if isinstance(data, list) else None
+
+    data = await cached("census", f"histpov2:{year}", TTL_IMMUTABLE, _load)
+    if not data or len(data) != 2:
+        return None
+    row = dict(zip(data[0], data[1]))
+    try:
+        rate = float(row["PCTPOV"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    excerpt = make_excerpt([ex_row(f"All people, below poverty level, percent \u00b7 {year}", row["PCTPOV"], cited=True)],
+                           units="percent", note="Current Population Survey, Annual Social and Economic Supplement.")
+    return Datapoint(
+        quantity=Quantity(magnitude=rate, family=PERCENT, raw=str(row["PCTPOV"])),
+        metric="poverty_rate", label="Official poverty rate (CPS ASEC)",
+        observed=Period(year=year, basis="official poverty measure, Current Population Survey"),
+        geography=Geography.national(), source="CENSUS",
+        source_url="https://www.census.gov/data/tables/time-series/demo/income-poverty/historical-poverty-people.html",
+        series_id="histpov2", raw_value=str(row["PCTPOV"]),
+        extra={"excerpt": excerpt, "table": "Historical Poverty Table 2"},
+    )
+
+
+async def official_poverty_series() -> List[tuple]:
+    """[(year, rate)] for every year of the official measure (1959 on). A year
+    published under two methods appears twice."""
+    params = {"get": "PCTPOV,YEAR", "for": "us:*", "time": "from 1959 to 2100", "RACE": "1"}
+    if CENSUS_API_KEY:
+        params["key"] = CENSUS_API_KEY
+
+    async def _load():
+        await _limiter.acquire()
+        try:
+            async with httpx.AsyncClient(timeout=API_TIMEOUTS.CENSUS, follow_redirects=False) as client:
+                r = await client.get(_HISTPOV, params=params)
+        except httpx.HTTPError as e:
+            raise SourceUnavailable("CENSUS", f"request failed: {e}") from e
+        if r.status_code in (301, 302, 303, 307, 308):
+            raise SourceUnavailable("CENSUS", "API key missing or invalid")
+        try:
+            return r.json() if r.status_code == 200 else None
+        except ValueError:
+            return None
+
+    data = await cached("census", "histpov2:all", 7 * 86400, _load)
+    if not isinstance(data, list) or len(data) < 3:
+        return []
+    out = []
+    for row in data[1:]:
+        rec = dict(zip(data[0], row))
+        try:
+            out.append((int(rec["YEAR"]), float(rec["PCTPOV"])))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return sorted(out)

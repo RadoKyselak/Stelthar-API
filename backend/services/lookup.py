@@ -268,7 +268,7 @@ def _found(text: str, found: List[Datapoint], accessed: Optional[date]) -> Looku
     from evidence.sources import bls
     best = found[0]
     return LookupResult(
-        note=bls.mirror_note(best.series_id),
+        note=bls.mirror_note(best.series_id) or (best.extra or {}).get("mirror_note", ""),
         query=text, ok=True,
         metric=best.metric, label=best.label,
         value=best.display_value(),
@@ -333,6 +333,11 @@ async def lookup(query: str, accessed: Optional[date] = None, *, deep: bool = Fa
     figure is still read from the agency; Claude only finds it."""
     started = time.monotonic()
     text = (query or "").strip()
+    from claims import question as _q
+    if _q.asks_future(text) and not re.search(r"\b(?:19|20)\d\d\b", text) and parse_claim(text).metric is not None:
+        return LookupResult(query=text, ok=False, reason=PERIOD_UNAVAILABLE,
+                            headline="That has not happened yet, so no official record can answer it. "
+                                     "Ask what the figure is now.")
     if _asks_for_a_record(text):
         # "How did the Senate vote on the Inflation Reduction Act" names a
         # bill, not inflation: the record is looked up, never a statistic.
@@ -361,8 +366,10 @@ async def lookup(query: str, accessed: Optional[date] = None, *, deep: bool = Fa
             return other
     if not r.ok:
         # "How much are eggs", "how much is gas": a price asked for in plain words.
-        priced = re.match(r"^\s*how much (?:is|are|does|do|for)\s+(?:an?\s+|the\s+)?(.+?)(?:\s+cost)?(?:\s+(?:right\s+)?"
-                          r"now|\s+today|\s+rn)?[\s?.!]*$", text, re.I)
+        priced = re.match(r"^\s*how much (?:is|are|does|do|for)\s+(?:an?\s+|the\s+)?(.+?)(?:\s+cost)?"
+                          r"(?:\s+(?:per|a|an|each)\s+(?:dozen|gallon|pound|lb|kwh|kilowatt[- ]hour))?"
+                          r"(?:\s+(?:right\s+)?now|\s+today|\s+rn|\s+currently|\s+these days|\s+at the moment)?"
+                          r"[\s?.!]*$", text, re.I)
         if priced:
             for form in (f"price of {priced.group(1)}", f"{priced.group(1)} price"):
                 again = await _by_rules(form, accessed)
@@ -439,7 +446,7 @@ def _asks_for_a_record(text: str) -> bool:
     try:
         from services import derived, whole_record
         return bool(bills._ref(t) is not None or votes._ASKS_FOR_RECORD.search(t) or nutrition.asks(t)
-                    or derived._JOBS_ASKED.search(t) or whole_record.asks(t))
+                    or derived._JOBS_ASKED.search(t) or whole_record.asks(t) or derived.reads_as_computed(t))
     except Exception:  # noqa: BLE001
         return False
 

@@ -279,6 +279,50 @@ _ANY_NUMBER_RE = re.compile(r"\d[\d,.]*\s*(%|percent|million|billion|thousand|k\
                             r"|(?<![\d,.])(?!(?:19|20)\d\d\b)\d{3,}\b", re.I)
 
 
+_Q_PAIR = re.compile(r"\bQ([1-4])\s*(?:and|&|,)\s*Q([1-4])\s*(?:of|in)?\s*((?:19|20)\d\d)\b", re.I)
+_Q_WORDS = r"first|second|third|fourth|1st|2nd|3rd|4th"
+_Q_WORD_PAIR = re.compile(rf"\b({_Q_WORDS})\s+(?:and|&)\s+({_Q_WORDS})\s+quarters?\s+(?:of|in)\s+((?:19|20)\d\d)\b", re.I)
+_HALF = re.compile(r"\b(?:(first|second|1st|2nd)\s+half|(first|last)\s+(?:two|2)\s+quarters)\s+(?:of|in)\s+((?:19|20)\d\d)\b",
+                   re.I)
+
+
+def _quarters(text: str) -> List[date]:
+    """The quarters a claim names together: "Q1 and Q2 of 2022", "the first half of 2022"."""
+    m = _Q_PAIR.search(text)
+    if m:
+        return [date(int(m.group(3)), 3 * int(q) - 2, 1) for q in (m.group(1), m.group(2))]
+    m = _Q_WORD_PAIR.search(text)
+    if m:
+        return [date(int(m.group(3)), 3 * _ORD[q.lower()] - 2, 1) for q in (m.group(1), m.group(2))]
+    m = _HALF.search(text)
+    if m:
+        early = (m.group(1) or m.group(2)).lower() in ("first", "1st")
+        return [date(int(m.group(3)), mth, 1) for mth in ((1, 4) if early else (7, 10))]
+    return []
+
+
+async def _several_quarters(text: str, quarters: List[date]) -> Optional[Verdict]:
+    """"GDP shrank in both Q1 and Q2 of 2022": each quarter, then all of them."""
+    from claims import logic
+    down = bool(_SHRANK_RE.search(text))
+    if (not down and not _GREW_RE.search(text)) or re.search(r"\bor\b|\beither\b|\bnot\b|n['’]t\b", text, re.I):
+        return None
+    parts = [await op_direction("gdp", q, down) for q in quarters]
+    if any(p is None for p in parts):
+        return None
+    outcome = logic.conjunction(p.verdict for p in parts)
+    if outcome is None:
+        return None
+    revised = next((p.revision for p in parts if p.revision), None)
+    out = _verdict(outcome, " ".join(p.headline.replace("Claim says the economy ", "The claim: the economy ", 1)
+                                     for p in parts),
+                   parts[0].claimed_display, "; ".join(p.official_display for p in parts),
+                   [d for p in parts for d in p.evidence], [c for p in parts for c in p.caveats])
+    if outcome == SUPPORTED and revised:
+        out.revision = revised
+    return out
+
+
 async def _direction(text: str) -> Optional[Verdict]:
     """The economy shrank / grew in a quarter; the U.S. lost / added jobs in a
     month. No figure is claimed, only a sign, so no published sentence states
@@ -286,6 +330,9 @@ async def _direction(text: str) -> Optional[Verdict]:
     if _ANY_NUMBER_RE.search(_SINCE_RE.sub(" ", _QUARTER_RE.sub(" ", _MONTH_YEAR_RE.sub(" ", text)))):
         return None  # it claims a figure: the normal check handles that
     topic = _topic(text)
+    several = _quarters(text) if topic == "gdp" else []
+    if len(several) >= 2:
+        return await _several_quarters(text, several)
     obs, freq = _subject_period(text)
     if obs is None:
         years = re.findall(r"\b((?:19|20)\d\d)\b", text)
@@ -383,6 +430,17 @@ async def op_direction(topic: str, obs: date, down: bool) -> Optional[Verdict]:
                         metric="real_gdp_growth", basis="latest estimate")
         head = (f"Claim says the economy {said} in {when}. BEA reports real GDP "
                 f"{'fell' if v < 0 else 'rose'} at a {abs(v):.1f}% annual rate: it {did}.")
+        if not right and first and ((first[0] < 0) if down else (first[0] > 0)):
+            # True on the figure BEA first published, and for as long as that stood.
+            head = (f"Claim says the economy {said} in {when}. BEA first reported that real GDP "
+                    f"{'fell' if first[0] < 0 else 'rose'} at a {abs(first[0]):.1f}% annual rate "
+                    f"({first[1]:%B %-d, %Y} archive), which the claim matches. It has since revised that "
+                    f"to {v:+.1f}%: on today's figures the economy {did}.")
+            out = _verdict(SUPPORTED, head, said, f"{v:+.1f}%", [dp])
+            out.confidence = MEDIUM
+            out.revision = {"first": f"{first[0]:+.1f}%", "current": f"{v:+.1f}%", "period": when,
+                            "archive": first[1].isoformat(), "measure": "Real GDP, percent change"}
+            return out
         return _verdict(SUPPORTED if right else CONTRADICTED, head, said, f"{v:+.1f}%", [dp], caveats)
 
     if topic == "jobs":
@@ -1125,11 +1183,16 @@ def reads_as_computed(text: str) -> bool:
     if _ANY_NUMBER_RE.search(_SINCE_RE.sub(" ", _QUARTER_RE.sub(" ", _MONTH_YEAR_RE.sub(" ", text)))):
         return False
     obs, freq = _subject_period(text)
-    if obs is None:
-        return False
-    if topic == "gdp" and freq == "Q":
+    if topic == "gdp" and len(_quarters(text)) >= 2:
+        freq = "Q"
+    elif obs is None:
+        years = re.findall(r"\b((?:19|20)\d\d)\b", text)
+        if len(years) != 1 or _HOW_MUCH.search(text) or re.search(r"\bmonth\b|\bquarter\b|\bhalf\b|\bfiscal\b", text, re.I):
+            return False
+        freq = "A"
+    if topic == "gdp" and freq in ("Q", "A"):
         return bool(_SHRANK_RE.search(text) or _GREW_RE.search(text))
-    if topic == "jobs" and freq == "M":
+    if topic == "jobs" and freq in ("M", "A"):
         return bool(_LOST_JOBS_RE.search(text) or _ADDED_JOBS_RE.search(text))
     return False
 

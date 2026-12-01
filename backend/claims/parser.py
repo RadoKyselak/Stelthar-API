@@ -68,7 +68,10 @@ _JOBS_CHANGE_RE = re.compile(
     r"\b(added|adds|add|created|creates|create|gained|gains|lost|lose|loses|shed|sheds|cut|"
     r"eliminated)\s+(?:(?:a|an)\s+(?:[a-z-]+\s+){0,2}|about\s+|nearly\s+|roughly\s+|around\s+|almost\s+|"
     r"more than\s+|over\s+|just over\s+|just under\s+|under\s+|some\s+)?[\d,.]+\s*"
-    r"(?:million|thousand|k|m)?\s+(?:new\s+|net\s+)?jobs\b",
+    r"(?:million|thousand|k|m)?\s+(?:new\s+|net\s+)?jobs\b"
+    # "500,000 jobs were added": the same claim, said the other way round
+    r"|[\d,.]+\s*(?:million|thousand|k|m)?\s+(?:new\s+|net\s+)?jobs\s+(?:were|was|got|have been|had been)\s+"
+    r"(added|created|gained|lost|shed|cut|eliminated)\b",
     re.IGNORECASE,
 )
 
@@ -141,7 +144,10 @@ _PRESENT_TENSE_RE = re.compile(
 # today's figure. If we cannot resolve the period, we must not answer as if we
 # had.
 _RELATIVE_PERIOD_RE = re.compile(
-    r"\b(when\s+\w+\s+took office|took office|under (president|governor|the )?\w+|"
+    r"\b(when\s+\w+\s+took office|took office|"
+    # "under Biden", never "under 15 percent" or "under a trillion dollars"
+    r"under (?![$€£]?\d)(?!(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|half|about|around|roughly|"
+    r"nearly|almost|control|pressure|way|water|review|construction|investigation)\b)(president|governor|the )?\w+|"
     r"since\s+\w+\s+(took office|became)|during (his|her|their|the)\s+\w+|"
     r"at the start of|by the end of|before the pandemic|since the pandemic)\b",
     re.IGNORECASE,
@@ -344,9 +350,15 @@ _CATEGORY_INFLATION_RE = re.compile(
     r"beating\b|beat\b|outpacing\b|outpaced\b|above\b|below\b|than\b|with\b|of\b|to\b|"
     r"after\b|for\b|adjusted\b|adjusting\b|and\b|by\b|from\b|at\b|cooling\b|falling\b|"
     r"slowing\b|easing\b|sticky\b|stubborn\b|hot\b|higher\b|lower\b|soaring\b|"
-    r"official\b|measured\b|year-over-year\b|12-month\b|month-over-month\b)"
+    r"official\b|measured\b|year-over-year\b|12-month\b|month-over-month\b|"
+    r"on\b|about\b|worst\b|highest\b|lowest\b|best\b|biggest\b|inherited\b|much\b|more\b|less\b|no\b|zero\b|"
+    r"any\b|some\b|that\b|this\b|his\b|her\b|our\b|their\b|its\b|is\b|was\b|has\b|had\b|if\b|because\b|"
+    r"but\b|so\b|when\b|while\b|where\b|said\b|says\b|brought\b|bring\b|got\b|get\b|cut\b|reduce[ds]?\b|"
+    r"lower(?:ed|ing)\b|caus(?:e|ed|ing)\b|fight(?:ing)?\b|tam(?:e|ed|ing)\b|driv(?:e|ing)\b|fuel(?:ed|ing)?\b)"
     r"([a-z][a-z-]+)\s+inflation\b"
-    r"|\binflation\s+(?:for|in|on)\s+(?!the\s+(?:u\.?s\b|united\b|nation\b|country\b|america))(?:the\s+)?(?!the\b|u\.?s\b|united\b|nation\b|country\b|america|\d|19|20|january|february|march|"
+    r"|\binflation\s+(?:for|in|on)\s+(?!the\s+(?:u\.?s\b|united\b|nation\b|country\b|america))(?:the\s+)?(?!the\b|u\.?s\b|united\b|nation\b|country\b|america|\d|19|20|history\b|our\b|decades\b|years\b|"
+    r"months\b|generations\b|modern\b|recent\b|over\b|more\b|a\b|an\b|his\b|her\b|their\b|this\b|that\b|office\b|"
+    r"january|february|march|"
     r"april|may|june|july|august|september|october|november|december)([a-z][a-z-]+)",
     re.IGNORECASE)
 _WAGE_RE = re.compile(r"\bwages?\b|\bpaychecks?\b|\bsalar(?:y|ies)\b", re.IGNORECASE)
@@ -899,9 +911,26 @@ def plain_dates(text: str) -> str:
     return _SLASH_MONTH_RE.sub(lambda m: f"{_FULL_MONTHS[int(m.group(1)) - 1]} {m.group(2)}", t)
 
 
+_SPELLED = {"a": "1", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7",
+            "eight": "8", "nine": "9", "ten": "10", "half a": "0.5", "a half": "0.5", "a quarter of a": "0.25"}
+_SPELLED_RE = re.compile(r"\b(half a|a half|a quarter of a|a|one|two|three|four|five|six|seven|eight|nine|ten)\s+"
+                         r"(thousand|million|billion|trillion)\b(?!\s+(?:and|thousand|million|billion))", re.I)
+
+
+def _number_words(text: str) -> str:
+    """"over a trillion dollars" -> "over 1 trillion dollars": an amount people
+    write in words, which the figure reader takes only in digits. "One in a
+    million" is an idiom, not an amount."""
+    def fix(m):
+        if re.search(r"\b(?:in|of)\s*$", text[:m.start()], re.I) and m.group(1).lower() in ("a", "one"):
+            return m.group(0)
+        return f"{_SPELLED[m.group(1).lower()]} {m.group(2)}"
+    return _SPELLED_RE.sub(fix, text)
+
+
 def parse_claim(text: str) -> ParsedClaim:
     """Parse a claim into a lookup request. Never raises."""
-    raw = plain_dates((text or "").strip())
+    raw = _number_words(plain_dates((text or "").strip()))
     if not raw:
         return ParsedClaim(text="", metric=None, year=None, all_years=[],
                            unparsed_reason="empty claim")
@@ -1002,7 +1031,7 @@ def parse_claim(text: str) -> ParsedClaim:
     if jobs and claimed is not None and claimed.family == "jobs" and (
             spec is None or spec.metric in ("nonfarm_employment", "jobs_added")):
         spec = BY_METRIC.get("jobs_added")
-        if jobs.group(1).lower() in ("lost", "shed", "cut", "eliminated", "lose", "loses", "sheds"):
+        if (jobs.group(1) or jobs.group(2)).lower() in ("lost", "shed", "cut", "eliminated", "lose", "loses", "sheds"):
             claimed = Quantity(magnitude=-abs(claimed.magnitude), family=claimed.family,
                                approximate=claimed.approximate, raw=claimed.raw,
                                precision=claimed.precision)

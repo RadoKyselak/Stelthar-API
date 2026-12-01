@@ -1,88 +1,93 @@
 {
  "wrong": 0,
- "declined": 24,
+ "declined": 27,
  "wrong_rate": 0.0,
- "cells": 716,
- "cells_without_a_figure": 8,
- "cases": 16189,
- "passed": 16165,
- "accuracy": 0.9985,
- "seconds": 147.1,
+ "cells": 717,
+ "cells_without_a_figure": 7,
+ "cases": 16693,
+ "passed": 16666,
+ "accuracy": 0.9984,
+ "seconds": 148.5,
  "by_transform": [
   [
    "under_low",
    197,
-   209
+   210
   ],
   [
    "between_out",
    196,
-   206
+   207
   ],
   [
    "over_high",
    207,
-   209
+   210
   ],
   [
    "alias",
-   3826,
-   3826
+   3860,
+   3860
   ],
   [
    "between_in",
-   206,
-   206
+   207,
+   207
   ],
   [
    "exact",
-   1677,
-   1677
+   1685,
+   1685
   ],
   [
    "hedged",
-   856,
-   856
+   860,
+   860
+  ],
+  [
+   "hedged_wrong",
+   420,
+   420
   ],
   [
    "named",
-   209,
-   209
+   210,
+   210
   ],
   [
    "not_exact",
-   209,
-   209
+   210,
+   210
   ],
   [
    "not_wrong",
-   209,
-   209
+   210,
+   210
   ],
   [
    "number_format",
-   758,
-   758
+   762,
+   762
   ],
   [
    "over_low",
-   209,
-   209
+   210,
+   210
   ],
   [
    "passage",
-   276,
-   276
+   279,
+   279
   ],
   [
    "period_format",
-   1557,
-   1557
+   1565,
+   1565
   ],
   [
    "place_format",
-   1309,
-   1309
+   1316,
+   1316
   ],
   [
    "present",
@@ -111,50 +116,50 @@
   ],
   [
    "typing",
-   1284,
-   1284
+   1290,
+   1290
   ],
   [
    "under_high",
-   209,
-   209
+   210,
+   210
   ],
   [
    "wrong",
-   209,
-   209
+   210,
+   210
   ]
  ],
  "by_template": [
   [
    "attributed",
-   214,
-   214
+   215,
+   215
   ],
   [
    "bare",
-   214,
-   214
+   215,
+   215
   ],
   [
    "came_in",
-   214,
-   214
+   215,
+   215
   ],
   [
    "front",
-   214,
-   214
+   215,
+   215
   ],
   [
    "percent_word",
-   125,
-   125
+   126,
+   126
   ],
   [
    "plain",
-   214,
-   214
+   215,
+   215
   ],
   [
    "possessive",
@@ -163,40 +168,40 @@
   ],
   [
    "quoted",
-   214,
-   214
+   215,
+   215
   ],
   [
    "stood",
-   214,
-   214
+   215,
+   215
   ]
  ],
  "by_variant": [
   [
    "hedged: about",
-   214,
-   214
+   215,
+   215
   ],
   [
    "hedged: approximately",
-   214,
-   214
+   215,
+   215
   ],
   [
    "hedged: around",
-   214,
-   214
+   215,
+   215
   ],
   [
    "hedged: roughly",
-   214,
-   214
+   215,
+   215
   ],
   [
    "number_format: % spaced",
-   125,
-   125
+   126,
+   126
   ],
   [
    "number_format: M",
@@ -235,18 +240,18 @@
   ],
   [
    "number_format: pct",
-   125,
-   125
+   126,
+   126
   ],
   [
    "number_format: per cent",
-   125,
-   125
+   126,
+   126
   ],
   [
    "number_format: percent",
-   125,
-   125
+   126,
+   126
   ],
   [
    "number_format: tn",
@@ -255,18 +260,18 @@
   ],
   [
    "passage: and",
-   92,
-   92
+   93,
+   93
   ],
   [
    "passage: that year",
-   92,
-   92
+   93,
+   93
   ],
   [
    "passage: two sentences",
-   92,
-   92
+   93,
+   93
   ],
   [
    "period_format: (2023)",
@@ -275,8 +280,8 @@
   ],
   [
    "period_format: 6/2022",
-   71,
-   71
+   72,
+   72
   ],
   [
    "period_format: FY 2023",
@@ -295,28 +300,28 @@
   ],
   [
    "period_format: Jun 2022",
-   71,
-   71
+   72,
+   72
   ],
   [
    "period_format: Jun. 2022",
-   71,
-   71
+   72,
+   72
   ],
   [
    "period_format: June of 2022",
-   71,
-   71
+   72,
+   72
   ],
   [
    "period_format: June, 2022",
-   71,
-   71
+   72,
+   72
   ],
   [
    "period_format: as of June 2022",
-   71,
-   71
+   72,
+   72
   ],
   [
    "period_format: back in 2023",
@@ -330,8 +335,8 @@
   ],
   [
    "period_format: during June 2022",
-   71,
-   71
+   72,
+   72
   ],
   [
    "period_format: fiscal 2023",
@@ -345,8 +350,8 @@
   ],
   [
    "period_format: for June 2022",
-   71,
-   71
+   72,
+   72
   ],
   [
    "period_format: for all of 2023",
@@ -380,8 +385,8 @@
   ],
   [
    "place_format: across the country",
-   160,
-   160
+   161,
+   161
   ],
   [
    "place_format: for Texas",
@@ -390,33 +395,33 @@
   ],
   [
    "place_format: in America",
-   160,
-   160
+   161,
+   161
   ],
   [
    "place_format: in the U.S.",
-   160,
-   160
+   161,
+   161
   ],
   [
    "place_format: in the US",
-   160,
-   160
+   161,
+   161
   ],
   [
    "place_format: in the United States",
-   160,
-   160
+   161,
+   161
   ],
   [
    "place_format: nationally",
-   160,
-   160
+   161,
+   161
   ],
   [
    "place_format: nationwide",
-   160,
-   160
+   161,
+   161
   ],
   [
    "place_format: the state of",
@@ -465,319 +470,319 @@
   ],
   [
    "typing: double_spaces",
-   214,
-   214
+   215,
+   215
   ],
   [
    "typing: exclaimed",
-   214,
-   214
+   215,
+   215
   ],
   [
    "typing: lowercase",
-   214,
-   214
+   215,
+   215
   ],
   [
    "typing: prefixed",
-   214,
-   214
+   215,
+   215
   ],
   [
    "typing: trailing_sentence",
-   214,
-   214
+   215,
+   215
   ],
   [
    "typing: uppercase",
-   214,
-   214
+   215,
+   215
   ]
  ],
  "by_metric": [
   [
    "jobs_added",
-   143,
-   149
+   149,
+   155
   ],
   [
    "real_gdp_growth",
-   166,
-   172
+   253,
+   262
   ],
   [
    "poverty_rate",
-   790,
-   802
+   808,
+   820
   ],
   [
    "avg_hourly_earnings",
-   151,
-   151
-  ],
-  [
-   "bachelors_or_higher",
-   712,
-   712
-  ],
-  [
-   "coffee_price",
-   113,
-   113
-  ],
-  [
-   "core_inflation_rate",
-   163,
-   163
-  ],
-  [
-   "cpi_electricity",
-   322,
-   322
-  ],
-  [
-   "cpi_energy",
-   212,
-   212
-  ],
-  [
-   "cpi_food",
-   232,
-   232
-  ],
-  [
-   "cpi_food_at_home",
-   502,
-   502
-  ],
-  [
-   "cpi_gasoline",
-   302,
-   302
-  ],
-  [
-   "cpi_index",
-   145,
-   145
-  ],
-  [
-   "cpi_medical",
-   502,
-   502
-  ],
-  [
-   "cpi_new_vehicles",
-   502,
-   502
-  ],
-  [
-   "cpi_rent",
-   322,
-   322
-  ],
-  [
-   "cpi_shelter",
-   322,
-   322
-  ],
-  [
-   "cpi_used_vehicles",
-   491,
-   491
-  ],
-  [
-   "egg_price",
-   178,
-   178
-  ],
-  [
-   "electricity_price",
-   178,
-   178
-  ],
-  [
-   "fed_funds_rate",
-   223,
-   223
-  ],
-  [
-   "federal_deficit",
-   156,
-   156
-  ],
-  [
-   "federal_outlays",
-   162,
-   162
-  ],
-  [
-   "federal_receipts",
-   162,
-   162
-  ],
-  [
-   "gas_price",
-   196,
-   196
-  ],
-  [
-   "gdp",
-   166,
-   166
-  ],
-  [
-   "ground_beef_price",
-   166,
-   166
-  ],
-  [
-   "inflation_rate",
-   169,
-   169
-  ],
-  [
-   "insured_rate",
-   838,
-   838
-  ],
-  [
-   "labor_force_participation",
-   163,
-   163
-  ],
-  [
-   "median_gross_rent",
-   674,
-   674
-  ],
-  [
-   "median_home_value",
-   676,
-   676
-  ],
-  [
-   "median_household_income",
-   676,
-   676
-  ],
-  [
-   "milk_price",
-   169,
-   169
-  ],
-  [
-   "minimum_wage",
-   148,
-   148
-  ],
-  [
-   "mortgage_rate",
-   181,
-   181
-  ],
-  [
-   "national_debt",
-   172,
-   172
-  ],
-  [
-   "nonfarm_employment",
    157,
    157
   ],
   [
-   "personal_income",
-   160,
-   160
+   "bachelors_or_higher",
+   730,
+   730
   ],
   [
-   "population",
-   676,
-   676
+   "coffee_price",
+   117,
+   117
   ],
   [
-   "producer_price_inflation",
-   163,
-   163
+   "core_inflation_rate",
+   169,
+   169
   ],
   [
-   "trade_deficit",
-   160,
-   160
+   "cpi_electricity",
+   328,
+   328
   ],
   [
-   "unemployment_rate",
-   698,
-   698
+   "cpi_energy",
+   214,
+   214
   ],
   [
-   "unemployment_rate_asian",
+   "cpi_food",
+   238,
+   238
+  ],
+  [
+   "cpi_food_at_home",
+   508,
+   508
+  ],
+  [
+   "cpi_gasoline",
+   304,
+   304
+  ],
+  [
+   "cpi_index",
    151,
    151
   ],
   [
-   "unemployment_rate_black",
+   "cpi_medical",
+   508,
+   508
+  ],
+  [
+   "cpi_new_vehicles",
+   508,
+   508
+  ],
+  [
+   "cpi_rent",
+   328,
+   328
+  ],
+  [
+   "cpi_shelter",
+   328,
+   328
+  ],
+  [
+   "cpi_used_vehicles",
+   495,
+   495
+  ],
+  [
+   "egg_price",
+   184,
+   184
+  ],
+  [
+   "electricity_price",
+   184,
+   184
+  ],
+  [
+   "fed_funds_rate",
+   229,
+   229
+  ],
+  [
+   "federal_deficit",
+   162,
+   162
+  ],
+  [
+   "federal_outlays",
+   168,
+   168
+  ],
+  [
+   "federal_receipts",
+   168,
+   168
+  ],
+  [
+   "gas_price",
+   202,
+   202
+  ],
+  [
+   "gdp",
+   172,
+   172
+  ],
+  [
+   "ground_beef_price",
+   172,
+   172
+  ],
+  [
+   "inflation_rate",
+   175,
+   175
+  ],
+  [
+   "insured_rate",
+   856,
+   856
+  ],
+  [
+   "labor_force_participation",
+   169,
+   169
+  ],
+  [
+   "median_gross_rent",
+   692,
+   692
+  ],
+  [
+   "median_home_value",
+   694,
+   694
+  ],
+  [
+   "median_household_income",
+   694,
+   694
+  ],
+  [
+   "milk_price",
+   175,
+   175
+  ],
+  [
+   "minimum_wage",
    154,
    154
   ],
   [
-   "unemployment_rate_hispanic",
-   154,
-   154
+   "mortgage_rate",
+   187,
+   187
   ],
   [
-   "unemployment_rate_men",
-   154,
-   154
+   "national_debt",
+   178,
+   178
   ],
   [
-   "unemployment_rate_teens",
-   154,
-   154
-  ],
-  [
-   "unemployment_rate_veterans",
+   "nonfarm_employment",
    163,
    163
   ],
   [
-   "unemployment_rate_white",
-   148,
-   148
+   "personal_income",
+   166,
+   166
   ],
   [
-   "unemployment_rate_women",
+   "population",
+   694,
+   694
+  ],
+  [
+   "producer_price_inflation",
+   169,
+   169
+  ],
+  [
+   "trade_deficit",
+   166,
+   166
+  ],
+  [
+   "unemployment_rate",
+   716,
+   716
+  ],
+  [
+   "unemployment_rate_asian",
+   157,
+   157
+  ],
+  [
+   "unemployment_rate_black",
+   160,
+   160
+  ],
+  [
+   "unemployment_rate_hispanic",
+   160,
+   160
+  ],
+  [
+   "unemployment_rate_men",
+   160,
+   160
+  ],
+  [
+   "unemployment_rate_teens",
+   160,
+   160
+  ],
+  [
+   "unemployment_rate_veterans",
+   169,
+   169
+  ],
+  [
+   "unemployment_rate_white",
    154,
    154
   ],
   [
+   "unemployment_rate_women",
+   160,
+   160
+  ],
+  [
    "unemployment_rate_youth",
-   148,
-   148
+   154,
+   154
   ],
   [
    "uninsured_rate",
-   1000,
-   1000
+   1018,
+   1018
   ],
   [
    "wage_growth",
-   226,
-   226
+   232,
+   232
   ]
  ],
  "failure_kinds": [
   [
    "under_low: expected Contradicted, got No verdict (agency_publishes_more_than_one_official_figure)",
-   12
+   13
   ],
   [
    "between_out: expected Contradicted, got No verdict (agency_publishes_more_than_one_official_figure)",
-   10
+   11
   ],
   [
    "over_high: expected Contradicted, got No verdict (agency_publishes_more_than_one_official_figure)",
-   2
+   3
   ]
  ],
  "no_cell": [
@@ -821,12 +826,6 @@
    "metric": "cpi_car_insurance",
    "place": "",
    "period": "",
-   "why": "no figure (source_unavailable)"
-  },
-  {
-   "metric": "real_gdp_growth",
-   "place": "",
-   "period": "in June 2022",
    "why": "no figure (source_unavailable)"
   }
  ],
@@ -943,6 +942,36 @@
   },
   {
    "text": "The real gdp growth was between 3.12% and 3.9% in 2019.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "between_out",
+   "template": "plain",
+   "metric": "real_gdp_growth",
+   "note": ""
+  },
+  {
+   "text": "The real gdp growth was more than 3.12% in June 2022.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "over_high",
+   "template": "plain",
+   "metric": "real_gdp_growth",
+   "note": ""
+  },
+  {
+   "text": "The real gdp growth was below 1.92% in June 2022.",
+   "expect": "Contradicted",
+   "got": "No verdict",
+   "why": "agency_publishes_more_than_one_official_figure",
+   "transform": "under_low",
+   "template": "plain",
+   "metric": "real_gdp_growth",
+   "note": ""
+  },
+  {
+   "text": "The real gdp growth was between 2.88% and 3.6% in June 2022.",
    "expect": "Contradicted",
    "got": "No verdict",
    "why": "agency_publishes_more_than_one_official_figure",

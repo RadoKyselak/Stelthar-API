@@ -167,8 +167,6 @@ async def test_the_last_passage_vote_is_read_not_a_motion(sources):
 
 
 @pytest.mark.parametrize("claim", [
-    "Smith voted for the Inflation Reduction Act.",              # two Smiths in the House
-    "Senator Scott voted against the Inflation Reduction Act.",  # two Scotts in the Senate
     "Senator Jane Nobody voted for the Inflation Reduction Act.",
     "Republicans voted against the Inflation Reduction Act.",    # no quantity claimed
     "The Senate passed the Inflation Reduction Act 51-50.",      # the bill check's claim, not this one's
@@ -176,6 +174,24 @@ async def test_the_last_passage_vote_is_read_not_a_motion(sources):
 ])
 async def test_what_is_not_settled_is_left_alone(sources, claim):
     assert await votes.check(claim) is None
+
+
+@pytest.mark.parametrize("claim,both", [
+    ("Smith voted for the Inflation Reduction Act.", "2 members named Smith"),                  # two in the House
+    ("Senator Scott voted against the Inflation Reduction Act.", "Sen. Rick Scott (R-FL) voted Nay"),   # two in the Senate
+])
+async def test_a_shared_surname_gets_each_members_vote_and_no_verdict(sources, claim, both):
+    from claims.verdict import NO_VERDICT, WHICH_ONE
+    v = await votes.check(claim)
+    assert v.verdict == NO_VERDICT and v.reason == WHICH_ONE and both in v.headline, v.headline
+    assert len(v.evidence[0].extra["choices"]) == 2
+
+
+async def test_the_vice_presidents_tie_breaking_vote(sources):
+    yes = await votes.check("Harris cast the tie-breaking vote on the Inflation Reduction Act.")
+    no = await votes.check("Pence cast the tie-breaking vote on the Inflation Reduction Act.")
+    assert yes.verdict == SUPPORTED and "Vice President Kamala Harris broke the tie" in yes.headline
+    assert no.verdict == CONTRADICTED and "It was not Pence." in no.headline
 
 
 @pytest.mark.parametrize("claim,expected,says", [

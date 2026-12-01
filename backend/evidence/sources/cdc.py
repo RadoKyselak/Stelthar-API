@@ -265,3 +265,26 @@ async def injury_deaths(year: int, kind: str, state_name: Optional[str] = None) 
     if value is None:
         return None
     return {"deaths": value, "year": year, "kind": kind, "dataset": dataset}
+
+
+# ------------------------------------------------------------------ overdose deaths, month by month
+
+_MONTH_NAMES = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+                "November", "December")
+
+
+async def overdose_series(state: str = "US") -> List[tuple]:
+    """[(year, month, deaths)]: drug overdose deaths in the 12 months ending
+    each month (CDC's provisional counts; its predicted value, which allows
+    for records still coming in, where it gives one)."""
+    rows = await _rows("cdc_overdose", OVERDOSE, {
+        "$where": f"state={_q(state)} AND period={_q('12 month-ending')} AND indicator={_q(ALL_DRUGS)}",
+        "$limit": "2000"})
+    out = []
+    for r in rows:
+        value = _num(r.get("predicted_value")) or _num(r.get("data_value"))
+        try:
+            out.append((int(r["year"]), _MONTH_NAMES.index(r["month"]) + 1, value))
+        except (KeyError, ValueError, TypeError):
+            continue
+    return sorted(x for x in out if x[2] is not None)

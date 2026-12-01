@@ -208,3 +208,72 @@ async def fetch_quarter(spec, year: int, quarter: int) -> List[Datapoint]:
         dp = _row_to_datapoint(spec, r, blob["url"])
         return [dp] if dp else []
     return []
+
+
+# ------------------------------------------------------------------ FRED's copy
+
+# When BEA's service does not answer, the same series from FRED (Federal
+# Reserve Bank of St. Louis), which republishes them and needs no key.
+# (FRED id, the series' unit in dollars, how the rows are labelled.) The three
+# annual series were compared with BEA's own replies on 2026-12-01: every year
+# agreed. Spending by function (T31600) has no copy this reads.
+_FRED_COPY = {
+    ("gdp", "A"): ("GDPA", 1e9, "billions of dollars"),
+    ("gdp", "Q"): ("GDP", 1e9, "billions of dollars, seasonally adjusted annual rate"),
+    ("real_gdp_growth", "A"): ("A191RL1A225NBEA", 1.0, "percent change from the preceding year"),
+    ("real_gdp_growth", "Q"): ("A191RL1Q225SBEA", 1.0, "percent change, seasonally adjusted annual rate"),
+    ("personal_income", "A"): ("A065RC1A027NBEA", 1e9, "billions of dollars"),
+}
+MIRROR_NOTE = ("BEA's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), "
+               "which republishes BEA's series.")
+
+
+async def from_fred(spec, year: Optional[int], quarter: Optional[int] = None) -> List[Datapoint]:
+    """The figure `fetch` or `fetch_quarter` would return, from FRED's copy.
+    Empty when FRED has no copy of the measure or of the period."""
+    from datetime import date
+    from services import derived
+    copy = _FRED_COPY.get((spec.metric, "Q" if quarter else "A"))
+    if copy is None:
+        return []
+    fid, unit, units = copy
+    series = derived.Series(fid, "Q" if quarter else "A", spec.family, spec.label,
+                            ("U.S. Bureau of Economic Analysis", "BEA"), units)
+    if year is not None:
+        obs = date(year, 3 * quarter - 2 if quarter else 1, 1)
+        rows = [r for r in await derived._rows(series, obs, obs) if r[0] == obs]
+    else:
+        rows = (await derived._rows(series, date(datetime.now(timezone.utc).year - 4, 1, 1)))[-1:]
+    if not rows:
+        return []
+    obs, v = rows[0]
+    percent = spec.family == PERCENT
+    raw = f"{v:.1f}" if percent else f"{v:,.3f}"
+    when = f"{obs.year}Q{(obs.month - 1) // 3 + 1}" if quarter else str(obs.year)
+    return [Datapoint(
+        quantity=Quantity(magnitude=v if percent else v * unit, family=spec.family, raw=raw),
+        metric=spec.metric, label=spec.label,
+        observed=(Period(year=obs.year, kind=QUARTERLY, quarter=quarter, basis="seasonally adjusted annual rate")
+                  if quarter else
+                  Period(year=obs.year, kind=ANNUAL, basis="annual, vs prior year" if percent else "annual")),
+        geography=Geography.national(), source="BEA", source_url=table_permalink(spec.bea_table),
+        series_id=fid, as_of=None, raw_value=raw,
+        extra={"table": spec.bea_table, "line": spec.bea_line, "via": "FRED", "mirror_note": MIRROR_NOTE,
+               "api_url": f"https://fred.stlouisfed.org/series/{fid}",
+               "excerpt": make_excerpt([ex_row(f"{spec.label} \u00b7 {when}", raw, cited=True)], units=units),
+               **({"caveat": "Latest estimate. BEA revises quarterly GDP several times."} if quarter else {})},
+    )]
+
+
+async def fetch_or_copy(spec, year: Optional[int], quarter: Optional[int] = None) -> List[Datapoint]:
+    """BEA's figure; FRED's copy of it when BEA does not answer."""
+    from evidence.sources import recovered
+    try:
+        return await (fetch_quarter(spec, year, quarter) if quarter and year is not None else fetch(spec, year))
+    except SourceUnavailable:
+        got = await from_fred(spec, year, quarter if year is not None else None)
+        if not got:
+            raise
+        logger.warning("BEA unavailable; %s read from FRED", got[0].series_id)
+        recovered("BEA")
+        return got

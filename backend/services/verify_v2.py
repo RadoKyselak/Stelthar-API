@@ -189,12 +189,12 @@ async def fetch_structured(parsed: ParsedClaim) -> List[Datapoint]:
                     parsed.geography is None or parsed.geography.level == "nation"):
                 from services import derived
                 return await derived.gdp_quarter(year, parsed.quarter)
-            return await bea_source.fetch_quarter(spec, year, parsed.quarter)
+            return await bea_source.fetch_or_copy(spec, year, parsed.quarter)
         if spec.metric == "real_gdp_growth" and year is not None and not config.BEA_API_KEY and (
                 parsed.geography is None or parsed.geography.level == "nation"):
             from services import derived
             return await derived.gdp_year(year)
-        return await bea_source.fetch(spec, year)
+        return await bea_source.fetch_or_copy(spec, year)
 
     return []
 
@@ -211,7 +211,7 @@ def has_structured_adapter(spec: Optional[MetricSpec]) -> bool:
     if spec.source == "CENSUS":
         return bool(spec.census_variable and config.CENSUS_API_KEY)
     if spec.source == "BEA":
-        if spec.metric == "real_gdp_growth":
+        if spec.metric == "real_gdp_growth" or (spec.metric, "A") in bea_source._FRED_COPY:
             return True  # FRED republishes it keyless when there is no BEA key
         return bool(spec.bea_table and spec.bea_line and config.BEA_API_KEY)
     return False
@@ -562,7 +562,8 @@ def _verdict_to_result(
 ) -> VerificationV2:
     first = v.evidence[0] if v.evidence else None
     extra = (first.extra or {}) if first is not None else {}
-    mirrored = next((n for d in v.evidence if (n := bls_source.mirror_note(d.series_id))), "")
+    mirrored = next((n for d in v.evidence
+                     if (n := bls_source.mirror_note(d.series_id) or (d.extra or {}).get("mirror_note"))), "")
     caveats_ = list(v.caveats or [])
     if mirrored:        # the "agency did not publish one" note would be wrong: FRED's copy lacks it
         caveats_ = [c for c in caveats_ if not c.startswith("Annual average computed")] + [mirrored]
@@ -852,6 +853,23 @@ async def _cps_income(parsed: ParsedClaim) -> Optional[Verdict]:
     return assess(parsed, [dp]) if dp is not None else None
 
 
+async def _cps_poverty(parsed: ParsedClaim) -> Optional[Verdict]:
+    """The poverty rate against the official (CPS) measure, the one Census
+    headlines, when the ACS figure is a near miss."""
+    if parsed.metric is None or parsed.metric.metric != "poverty_rate":
+        return None
+    if parsed.geography is not None and parsed.geography.level != "nation":
+        return None
+    from evidence.sources import census as census_source
+    year = parsed.year or datetime_now_year() - 1
+    try:
+        dp = await census_source.official_poverty(year)
+    except Exception:  # noqa: BLE001
+        logger.exception("Official poverty lookup failed")
+        return None
+    return assess(parsed, [dp]) if dp is not None else None
+
+
 _EIA_WAIT = 8.0
 
 
@@ -1102,6 +1120,11 @@ async def _verify_asked(claim: str, allow_grounding: bool = True,
         if v.verdict in (SUPPORTED, MOSTLY_ACCURATE):
             v.caveats = [f"The claim names no period. It was read as {dated[1]}, the newest figure "
                          f"when it was said ({said})."] + list(v.caveats)
+        elif v.verdict != NO_VERDICT and re.search(r"\b(?:now|right now|currently|today|at the moment|as of today)\b",
+                                                   text, re.I):
+            # "Now we have it down to 1.8%": the claim does name its period, the day it was said.
+            v.caveats = [f"\u201cNow\u201d was read as {dated[1]}, the newest figure when it was said ({said})."] \
+                + list(v.caveats)
         elif v.verdict != NO_VERDICT:
             # It does not match the figure of the time. The claim may be about
             # another period, so this is not a finding that it is wrong.
@@ -1227,7 +1250,7 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
                 said_base = assess(said, evidence)
                 for other in (lambda: derived.first_print_match(said, said_base),
                               lambda: _reached_in_year(said, said_base),
-                              lambda: _cps_income(said), lambda: _eia_gas(said)):
+                              lambda: _cps_income(said), lambda: _cps_poverty(said), lambda: _eia_gas(said)):
                     try:
                         hit = await other()
                     except Exception:  # noqa: BLE001
@@ -1247,7 +1270,7 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
                 if reached is not None:
                     base = reached
             if _alternate_measure_applies(parsed, base):
-                alt = await _cps_income(parsed) or await _eia_gas(parsed)
+                alt = await _cps_income(parsed) or await _cps_poverty(parsed) or await _eia_gas(parsed)
                 if alt is not None and alt.verdict in (SUPPORTED, MOSTLY_ACCURATE):
                     base = alt
             base, parsed = await _with_record(parse_text, parsed, base)
