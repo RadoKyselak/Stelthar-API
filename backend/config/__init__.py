@@ -28,8 +28,25 @@ class _RedactKeys(logging.Filter):
         return True
 
 
+class _RedactErrors(logging.Filter):
+    """The service's own log lines quote errors, and a traceback quotes the
+    request that failed, keys and all (utils/redact.py)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            from utils.redact import redact
+            msg = record.getMessage()
+            record.msg, record.args = redact(msg), ()
+            if record.exc_info and not record.exc_text:
+                record.exc_text = redact(logging.Formatter().formatException(record.exc_info))
+        except Exception:  # noqa: BLE001 — never lose a log line over this
+            pass
+        return True
+
+
 for _name in ("httpx", "httpcore", "urllib3"):
     logging.getLogger(_name).addFilter(_RedactKeys())
+logger.addFilter(_RedactErrors())
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 BEA_API_KEY = os.getenv("BEA_API_KEY")

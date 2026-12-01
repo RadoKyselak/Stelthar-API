@@ -35,11 +35,12 @@ from claims.verdict import (
     _phrase_for,
 )
 import config
+from utils.redact import scrub
 from config import logger
 from evidence.datapoint import ANNUAL, Datapoint
 from evidence import ai_search
 from evidence.grounded import GroundedAnswer, ground_claim  # noqa: F401 (tests patch it)
-from evidence.sources import SourceUnavailable
+from evidence.sources import (OUTAGES, SourceUnavailable, agency_names, down_message)
 from evidence.sources import bea as bea_source
 from evidence.sources import bls as bls_source
 from evidence.sources import census as census_source
@@ -561,6 +562,10 @@ def _verdict_to_result(
 ) -> VerificationV2:
     first = v.evidence[0] if v.evidence else None
     extra = (first.extra or {}) if first is not None else {}
+    mirrored = next((n for d in v.evidence if (n := bls_source.mirror_note(d.series_id))), "")
+    caveats_ = list(v.caveats or [])
+    if mirrored:        # the "agency did not publish one" note would be wrong: FRED's copy lacks it
+        caveats_ = [c for c in caveats_ if not c.startswith("Annual average computed")] + [mirrored]
     drawn = list(extra.get("charts") or ([extra["chart"]] if extra.get("chart") else []))
     scale = _ruler_for(parsed, v, first) if first is not None else None
     if scale is not None and not drawn:
@@ -577,7 +582,7 @@ def _verdict_to_result(
         official_value=v.official_display or None,
         delta=v.delta_display or None,
         relative_delta=v.relative_delta,
-        caveats=list(v.caveats or []) + ([parsed.aside] if parsed.aside and v.evidence else []),
+        caveats=caveats_ + ([parsed.aside] if parsed.aside and v.evidence else []),
         evidence=[d.to_dict() for d in v.evidence],
         tier=TIER_STRUCTURED,
         model_calls=0,
@@ -586,6 +591,39 @@ def _verdict_to_result(
         points=[_point(v)] if v.evidence else [],
         revision=v.revision,
     )
+
+
+async def _source_down(text: str, parsed: ParsedClaim, sources: List[str], allow_grounding: bool,
+                       client_ip: Optional[str], started: float, said_on: str = "") -> VerificationV2:
+    """A data source did not answer (its key's daily requests used up, or an
+    outage). In order: a published fact-check of the same claim (free), then
+    the web search (Claude, within the daily limits), then an honest "could
+    not check". The error itself is never shown."""
+    who = agency_names(sources)
+    note = f"{who} didn't answer just now"
+    published = await _published_check(text, parsed, started)
+    if published is not None:
+        published.caveats = [f"{note}, so this rests on a published fact-check."] + list(published.caveats)
+        published.notes.append(f"fallback: {', '.join(sources)} unavailable; published fact-check")
+        return published
+    spent, limited = 0, False
+    if allow_grounding:
+        hint = (f"The data service of {who} did not answer just now. Find the figure or record on the agency's own "
+                f"published pages, or another official source.")
+        g = await _safe_ground(text, hint, client_ip, True, said_on)
+        if g.ok:
+            result = _grounded_to_result(text, parsed, g, started)
+            result.caveats = [f"{note}, so this was checked by web search."] + list(result.caveats)
+            result.notes.append(f"fallback: {', '.join(sources)} unavailable; web search")
+            return result
+        spent, limited = g.model_calls, bool(g.limited)
+    headline = down_message(sources)
+    if limited:
+        headline += " The web search that would fill in has reached its limit for today."
+    return VerificationV2(
+        claim=text, verdict=NO_VERDICT, confidence=LOW, headline=headline, reason="source_unavailable",
+        tier=TIER_NONE, model_calls=spent, elapsed_seconds=round(time.monotonic() - started, 2),
+        parsed=_parsed_summary(parsed), notes=[f"degraded: {s}" for s in sources])
 
 
 TIER_FACT_CHECK = "fact_check"
@@ -1007,6 +1045,7 @@ async def verify(claim: str, allow_grounding: bool = True,
     """Verify a claim. Never raises; every failure becomes a stated reason.
     A paragraph is checked one sentence at a time: the most checkable one.
     `said_on` is the day the claim was made, when the caller knows it."""
+    OUTAGES.set([])         # sources that fail during this check
     whole = (claim or "").strip()
     # People ask more than they state: "did the fda ban red dye", "is the
     # debt 36 trillion?". The question is checked as the claim it asks about.
@@ -1158,20 +1197,10 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
         try:
             evidence = await fetch_structured(parsed)
         except SourceUnavailable as e:
-            # Do not fall through to "not published". The source failed; say so.
+            # Do not fall through to "not published". The source failed: a
+            # published fact-check or the web search may still answer.
             logger.warning("Source unavailable for %r: %s", text[:80], e)
-            return VerificationV2(
-                claim=text, verdict=NO_VERDICT, confidence=LOW,
-                headline=(
-                    f"Verification could not be completed: {e.source} was "
-                    f"unavailable ({e.reason}). This is not a judgment about the claim."
-                ),
-                reason="source_unavailable",
-                tier=TIER_NONE,
-                elapsed_seconds=round(time.monotonic() - started, 2),
-                parsed=_parsed_summary(parsed),
-                notes=[f"degraded: {e.source}"],
-            )
+            return await _source_down(text, parsed, [e.source], allow_grounding, client_ip, started, said_on)
         except Exception:
             # An unexpected failure here is OUR bug, not an absence of data.
             # Falling through to evidence=[] would report it as "not published".
@@ -1313,7 +1342,12 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
         unresolved_reason = blocked or NO_SERIES
         unresolved_headline = "None of the official data series we check covers this claim."
 
+    down = list(OUTAGES.get() or [])
     if not allow_grounding:
+        if down:
+            # A checker needed a source that did not answer: this is an outage,
+            # not "no official data covers this".
+            return await _source_down(text, parsed, down, False, client_ip, started, said_on)
         return VerificationV2(
             claim=text, verdict=NO_VERDICT, confidence=LOW,
             headline=unresolved_headline,
@@ -1333,6 +1367,11 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
             claim=text, verdict=NO_VERDICT, confidence=LOW, headline=why_not, reason=NOT_EMPIRICAL,
             tier=TIER_NONE, elapsed_seconds=round(time.monotonic() - started, 2),
             parsed=_parsed_summary(parsed), notes=["not a checkable claim; no model call"])
+
+    if down:
+        # The dataset steps below read from the same sources: go to the
+        # published fact-checks and the web search instead.
+        return await _source_down(text, parsed, down, True, client_ip, started, said_on)
 
     # Before any web search: look for the figure in a government dataset.
     # Costs one small model call at most, often nothing (cached picks).
@@ -1429,4 +1468,4 @@ def to_response_dict(v: VerificationV2) -> Dict[str, Any]:
     from services.presentation import build_display
     out = asdict(v)
     out["display"] = build_display(v)
-    return out
+    return scrub(out)       # no configured key leaves in an answer, however it got there

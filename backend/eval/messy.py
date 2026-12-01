@@ -17,6 +17,7 @@ words fit several records, and a refusal where no official record answers.
 import argparse
 import asyncio
 import json
+import os
 import pathlib
 import re
 import sys
@@ -25,6 +26,10 @@ from collections import Counter
 
 HERE = pathlib.Path(__file__).parent
 QUERIES = HERE / "messy_queries.jsonl"
+# Test runs read BLS series from FRED, so they never use up the day's BLS requests that
+# the live service needs. Set BLS_VIA_MIRROR= (empty) to measure against BLS itself.
+os.environ.setdefault("BLS_VIA_MIRROR", "1")
+
 OUT = HERE / "results" / "messy.json"
 _VERB_OLD = (r"is|isn['’]t|was|wasn['’]t|are|aren['’]t|were|weren['’]t|has|hasn['’]t|have|had|will|"
              r"won['’]t|can|can['’]t|cause[sd]?|won|lost|rose|fell|grew|recalled|banned|approved|signed|passed")
