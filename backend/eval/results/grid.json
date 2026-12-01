@@ -2,87 +2,87 @@
  "wrong": 0,
  "declined": 24,
  "wrong_rate": 0.0,
- "cells": 714,
- "cells_without_a_figure": 10,
- "cases": 16086,
- "passed": 16062,
+ "cells": 716,
+ "cells_without_a_figure": 8,
+ "cases": 16189,
+ "passed": 16165,
  "accuracy": 0.9985,
- "seconds": 295.7,
+ "seconds": 147.1,
  "by_transform": [
   [
    "under_low",
-   195,
-   207
+   197,
+   209
   ],
   [
    "between_out",
-   194,
-   204
+   196,
+   206
   ],
   [
    "over_high",
-   205,
-   207
+   207,
+   209
   ],
   [
    "alias",
-   3822,
-   3822
+   3826,
+   3826
   ],
   [
    "between_in",
-   204,
-   204
+   206,
+   206
   ],
   [
    "exact",
-   1663,
-   1663
+   1677,
+   1677
   ],
   [
    "hedged",
-   848,
-   848
+   856,
+   856
   ],
   [
    "named",
-   207,
-   207
+   209,
+   209
   ],
   [
    "not_exact",
-   207,
-   207
+   209,
+   209
   ],
   [
    "not_wrong",
-   207,
-   207
+   209,
+   209
   ],
   [
    "number_format",
-   748,
-   748
+   758,
+   758
   ],
   [
    "over_low",
-   207,
-   207
+   209,
+   209
   ],
   [
    "passage",
-   270,
-   270
+   276,
+   276
   ],
   [
    "period_format",
-   1542,
-   1542
+   1557,
+   1557
   ],
   [
    "place_format",
-   1295,
-   1295
+   1309,
+   1309
   ],
   [
    "present",
@@ -111,40 +111,40 @@
   ],
   [
    "typing",
-   1272,
-   1272
+   1284,
+   1284
   ],
   [
    "under_high",
-   207,
-   207
+   209,
+   209
   ],
   [
    "wrong",
-   207,
-   207
+   209,
+   209
   ]
  ],
  "by_template": [
   [
    "attributed",
-   212,
-   212
+   214,
+   214
   ],
   [
    "bare",
-   212,
-   212
+   214,
+   214
   ],
   [
    "came_in",
-   212,
-   212
+   214,
+   214
   ],
   [
    "front",
-   212,
-   212
+   214,
+   214
   ],
   [
    "percent_word",
@@ -153,8 +153,8 @@
   ],
   [
    "plain",
-   212,
-   212
+   214,
+   214
   ],
   [
    "possessive",
@@ -163,35 +163,35 @@
   ],
   [
    "quoted",
-   212,
-   212
+   214,
+   214
   ],
   [
    "stood",
-   212,
-   212
+   214,
+   214
   ]
  ],
  "by_variant": [
   [
    "hedged: about",
-   212,
-   212
+   214,
+   214
   ],
   [
    "hedged: approximately",
-   212,
-   212
+   214,
+   214
   ],
   [
    "hedged: around",
-   212,
-   212
+   214,
+   214
   ],
   [
    "hedged: roughly",
-   212,
-   212
+   214,
+   214
   ],
   [
    "number_format: % spaced",
@@ -205,18 +205,18 @@
   ],
   [
    "number_format: T",
-   19,
-   19
+   21,
+   21
   ],
   [
    "number_format: USD",
-   69,
-   69
+   71,
+   71
   ],
   [
    "number_format: dollars",
-   69,
-   69
+   71,
+   71
   ],
   [
    "number_format: mn",
@@ -230,8 +230,8 @@
   ],
   [
    "number_format: no space",
-   19,
-   19
+   21,
+   21
   ],
   [
    "number_format: pct",
@@ -250,33 +250,33 @@
   ],
   [
    "number_format: tn",
-   19,
-   19
+   21,
+   21
   ],
   [
    "passage: and",
-   90,
-   90
+   92,
+   92
   ],
   [
    "passage: that year",
-   90,
-   90
+   92,
+   92
   ],
   [
    "passage: two sentences",
-   90,
-   90
+   92,
+   92
   ],
   [
    "period_format: (2023)",
-   136,
-   136
+   137,
+   137
   ],
   [
    "period_format: 6/2022",
-   70,
-   70
+   71,
+   71
   ],
   [
    "period_format: FY 2023",
@@ -295,43 +295,43 @@
   ],
   [
    "period_format: Jun 2022",
-   70,
-   70
+   71,
+   71
   ],
   [
    "period_format: Jun. 2022",
-   70,
-   70
+   71,
+   71
   ],
   [
    "period_format: June of 2022",
-   70,
-   70
+   71,
+   71
   ],
   [
    "period_format: June, 2022",
-   70,
-   70
+   71,
+   71
   ],
   [
    "period_format: as of June 2022",
-   70,
-   70
+   71,
+   71
   ],
   [
    "period_format: back in 2023",
-   136,
-   136
+   137,
+   137
   ],
   [
    "period_format: during 2023",
-   136,
-   136
+   137,
+   137
   ],
   [
    "period_format: during June 2022",
-   70,
-   70
+   71,
+   71
   ],
   [
    "period_format: fiscal 2023",
@@ -340,23 +340,23 @@
   ],
   [
    "period_format: for 2023",
-   136,
-   136
+   137,
+   137
   ],
   [
    "period_format: for June 2022",
-   70,
-   70
+   71,
+   71
   ],
   [
    "period_format: for all of 2023",
-   136,
-   136
+   137,
+   137
   ],
   [
    "period_format: in the year 2023",
-   136,
-   136
+   137,
+   137
   ],
   [
    "period_format: the 2023 fiscal year",
@@ -365,8 +365,8 @@
   ],
   [
    "period_format: throughout 2023",
-   136,
-   136
+   137,
+   137
   ],
   [
    "place_format: TX",
@@ -380,8 +380,8 @@
   ],
   [
    "place_format: across the country",
-   158,
-   158
+   160,
+   160
   ],
   [
    "place_format: for Texas",
@@ -390,33 +390,33 @@
   ],
   [
    "place_format: in America",
-   158,
-   158
+   160,
+   160
   ],
   [
    "place_format: in the U.S.",
-   158,
-   158
+   160,
+   160
   ],
   [
    "place_format: in the US",
-   158,
-   158
+   160,
+   160
   ],
   [
    "place_format: in the United States",
-   158,
-   158
+   160,
+   160
   ],
   [
    "place_format: nationally",
-   158,
-   158
+   160,
+   160
   ],
   [
    "place_format: nationwide",
-   158,
-   158
+   160,
+   160
   ],
   [
    "place_format: the state of",
@@ -465,33 +465,33 @@
   ],
   [
    "typing: double_spaces",
-   212,
-   212
+   214,
+   214
   ],
   [
    "typing: exclaimed",
-   212,
-   212
+   214,
+   214
   ],
   [
    "typing: lowercase",
-   212,
-   212
+   214,
+   214
   ],
   [
    "typing: prefixed",
-   212,
-   212
+   214,
+   214
   ],
   [
    "typing: trailing_sentence",
-   212,
-   212
+   214,
+   214
   ],
   [
    "typing: uppercase",
-   212,
-   212
+   214,
+   214
   ]
  ],
  "by_metric": [
@@ -687,8 +687,8 @@
   ],
   [
    "personal_income",
-   57,
-   57
+   160,
+   160
   ],
   [
    "population",
@@ -825,18 +825,6 @@
   },
   {
    "metric": "real_gdp_growth",
-   "place": "",
-   "period": "in June 2022",
-   "why": "no figure (source_unavailable)"
-  },
-  {
-   "metric": "personal_income",
-   "place": "",
-   "period": "in 2023",
-   "why": "no figure (source_unavailable)"
-  },
-  {
-   "metric": "personal_income",
    "place": "",
    "period": "in June 2022",
    "why": "no figure (source_unavailable)"
