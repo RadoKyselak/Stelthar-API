@@ -313,6 +313,7 @@ async def _handle(msg: Any, request: Request) -> Optional[Dict[str, Any]]:
             return _error(msg_id, -32602, "Tool arguments must be an object.")
         from utils import usage
         await usage.count(f"mcp:{name}")
+        await usage.count_where(request)
         try:
             got = await handler(arguments, request)
         except ToolError as e:

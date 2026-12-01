@@ -79,12 +79,14 @@ class _MemoryStore:
 
     def __init__(self) -> None:
         self._data: Dict[str, int] = {}
+        self._hashes: Dict[str, Dict[str, int]] = {}
         self._expiry: Dict[str, float] = {}
 
     def _gc(self) -> None:
         now = time.time()
         for k in [k for k, t in self._expiry.items() if t < now]:
             self._data.pop(k, None)
+            self._hashes.pop(k, None)
             self._expiry.pop(k, None)
 
     async def incr(self, key: str, by: int = 1, ttl: int = _DAY_TTL) -> int:
@@ -96,6 +98,17 @@ class _MemoryStore:
     async def get(self, key: str) -> int:
         self._gc()
         return self._data.get(key, 0)
+
+    async def hincr(self, key: str, field: str, by: int = 1, ttl: int = _DAY_TTL) -> int:
+        self._gc()
+        h = self._hashes.setdefault(key, {})
+        h[field] = h.get(field, 0) + by
+        self._expiry.setdefault(key, time.time() + ttl)
+        return h[field]
+
+    async def hgetall(self, key: str) -> Dict[str, int]:
+        self._gc()
+        return dict(self._hashes.get(key, {}))
 
     async def get_str(self, key: str) -> Optional[str]:
         return None  # answers are cached on disk instead (evidence.cache)
@@ -132,6 +145,17 @@ class _RedisStore:
     async def get(self, key: str) -> int:
         res = await self._pipeline([["GET", key]])
         return int(res[0] or 0)
+
+    async def hincr(self, key: str, field: str, by: int = 1, ttl: int = _DAY_TTL) -> int:
+        res = await self._pipeline([["HINCRBY", key, field, str(by)], ["EXPIRE", key, str(ttl)]])
+        return int(res[0])
+
+    async def hgetall(self, key: str) -> Dict[str, int]:
+        res = await self._pipeline([["HGETALL", key]])
+        flat = res[0] or []
+        if isinstance(flat, dict):
+            return {k: int(v) for k, v in flat.items()}
+        return {flat[i]: int(flat[i + 1]) for i in range(0, len(flat) - 1, 2)}
 
     async def get_str(self, key: str) -> Optional[str]:
         res = await self._pipeline([["GET", key]])

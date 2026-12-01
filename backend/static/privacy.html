@@ -51,8 +51,9 @@
       <li><strong>Usage limits:</strong> to stop abuse, we count checks per visitor using a one-way hash of the IP
         address, never the address itself. The counts expire within two days.</li>
       <li><strong>How much it is used:</strong> we count checks by day and by kind (a claim, a passage, a
-        page, a lookup) and how each claim came out. The counts hold no claim, no address and nothing about who
-        asked.</li>
+        page, a lookup) and how each claim came out, and each check by country and by kind of client (the
+        extension, a web browser, or anything else). The country is worked out by our host from the connection;
+        we never see or keep the address. The counts hold no claim, no address and nothing about who asked.</li>
       <li><strong>Visits to this web page:</strong> we count page views with Vercel Web Analytics, which sets no
         cookies. It receives the page&rsquo;s address without the part after &ldquo;?&rdquo;, so a claim in a link
         is not recorded, plus the browser, device type, country and referring site. The extension sends none of
