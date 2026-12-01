@@ -343,7 +343,13 @@ async def lookup(query: str, accessed: Optional[date] = None, *, deep: bool = Fa
         if not deep:
             return LookupResult(query=text, ok=False, reason=METRIC_UNKNOWN, deeper=True,
                                 headline="Press Enter to look this up in the record.")
-    r = await _by_rules(query, accessed)
+    middle = _MIDDLE_RENT.sub("median rent", text) if not re.search(r"\d{3}|\$", text) else text
+    r = await _by_rules(middle if middle != text else query, accessed)
+    if middle != text and r.ok:
+        r.query = text
+        r.note = ("Census publishes the median (middle) rent, not the average; that is what is shown."
+                  + (f" {r.note}" if r.note else ""))
+        return r
     if not r.ok and r.reason == SOURCE_DOWN and deep:
         # The agency's service didn't answer: find the figure another way.
         # A sentence gets the full claim check (fact-checks, then the web);
@@ -419,6 +425,10 @@ async def lookup(query: str, accessed: Optional[date] = None, *, deep: bool = Fa
     return out
 
 
+# "What's the average rent": the published figure is the median.
+_MIDDLE_RENT = re.compile(r"\b(?:average|typical|normal)\s+(?:monthly\s+)?rent\b", re.I)
+
+
 def _asks_for_a_record(text: str) -> bool:
     """A named bill, a vote, a nutrient in a food: answered by a record."""
     from claims import question
@@ -427,9 +437,9 @@ def _asks_for_a_record(text: str) -> bool:
     if not t:
         return False
     try:
-        from services import derived
+        from services import derived, whole_record
         return bool(bills._ref(t) is not None or votes._ASKS_FOR_RECORD.search(t) or nutrition.asks(t)
-                    or derived._JOBS_ASKED.search(t))
+                    or derived._JOBS_ASKED.search(t) or whole_record.asks(t))
     except Exception:  # noqa: BLE001
         return False
 

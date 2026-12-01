@@ -282,7 +282,9 @@ async def check(text: str, parsed) -> Optional[Verdict]:
             return None             # what has not happened yet is on no record
         want = question.direction(text)
         judged = question.judgment(text)
-        economy = bool(re.search(r"\bthe economy\b|\bhow(?:['’]s| is)\s+(?:the\s+)?economy\b", text, re.I))
+        # "How many jobs did the economy add" asks about jobs, not how the economy is.
+        economy = bool(re.search(r"\bthe economy\b|\bhow(?:['’]s| is)\s+(?:the\s+)?economy\b", text, re.I)) \
+            and not re.search(r"\bjobs?\b|\bpayrolls?\b|\bunemploy|\binflation\b|\bwages?\b", text, re.I)
         if not (want or judged or economy or _CAUSED.search(text)):
             return None
         spec, label, level = _subject(text, parsed)

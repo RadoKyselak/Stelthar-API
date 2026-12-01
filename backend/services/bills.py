@@ -110,7 +110,7 @@ _ACTS: Tuple[Tuple[str, int, int, str, str], ...] = (
     (r"\b(?:One )?Big Beautiful Bill(?: Act)?\b", re.I, 119, "hr 1", "One Big Beautiful Bill Act"),
     (r"\bGENIUS Act\b", 0, 119, "s 1582", "GENIUS Act"),
     (r"\bTAKE IT DOWN Act\b|\bTake It Down Act\b", 0, 119, "s 146", "TAKE IT DOWN Act"),
-    (r"\bEpstein Files Transparency Act\b", re.I, 119, "hr 4405", "Epstein Files Transparency Act"),
+    (r"\bEpstein (?:Files )?(?:Transparency )?(?:Act|Bill)\b", re.I, 119, "hr 4405", "Epstein Files Transparency Act"),
     (r"\bSAVE Act\b|\bSafeguard American Voter Eligibility Act\b", 0, 119, "hr 22",
      "Safeguard American Voter Eligibility Act"),
     # Each of these was read back from Congress.gov's titles for the bill (23 Nov 2026).
