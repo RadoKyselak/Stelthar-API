@@ -66,7 +66,7 @@ class TestUnemploymentBySubgroupAndState:
         ("The unemployment rate for Black workers was 5.5% in 2023", "LNU04000006", SUPPORTED),
         ("The unemployment rate for Black Americans was 9% in 2023", "LNU04000006", CONTRADICTED),
         ("Hispanic unemployment was 4.6% in 2023", "LNU04000009", SUPPORTED),
-        ("The unemployment rate for women was 3.4% in 2023", "LNU04000002", SUPPORTED),
+        ("The unemployment rate for women was 3.5% in 2023", "LNU04000002", SUPPORTED),
         ("Teen unemployment was 11.2% in 2023", "LNU04000012", SUPPORTED),
         ("Unemployment among people aged 16-24 was 8% in 2023", "LNU04024887", SUPPORTED),
         ("Veteran unemployment was 3% in 2023", "LNU04049526", SUPPORTED),

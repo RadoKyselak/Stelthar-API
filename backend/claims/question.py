@@ -62,7 +62,7 @@ _PARTICIPLES = frozenset(
     "gone risen fallen grown been hit cut passed signed banned approved voted created lowered raised added lost "
     "vetoed recalled confirmed blocked rejected repealed won enacted withdrawn dropped increased decreased "
     "reached spent paid become had gotten made shrunk doubled tripled declined climbed jumped peaked topped "
-    "exceeded ended started issued ordered changed improved slowed cooled soared surged plunged come".split())
+    "exceeded ended started issued ordered changed improved slowed cooled soared surged plunged come cost".split())
 # Where the thing asked about ends and what is asked of it begins.
 _PREDICATE = re.compile(
     r"^(?:[$€£]?\d[\d,.]*\w*%?|over|under|above|below|more|less|fewer|at|around|about|nearly|almost|roughly|up|down|"
@@ -70,7 +70,7 @@ _PREDICATE = re.compile(
     r"increasing|decreasing|dropping|climbing|coming|getting|growing|shrinking|slowing|cooling|still|really|"
     r"actually|too|so|very|high|low|bad|good|great|terrible|crazy|insane|expensive|cheap|worse|better|fda|"
     r"federally|officially|currently|now|out|a|an|the\s+(?:highest|lowest|worst|best|biggest|largest)|"
-    r"between|not|n['’]t|equal|worth|required|allowed|available|in\s+a\s+recession|at\s+a)$", re.I)
+    r"between|not|n['’]t|equal|worth|required|allowed|available|in\s+a\s+recession|at\s+a|negative|positive)$", re.I)
 _TITLE = re.compile(r"\b(sen(?:ator)?|rep(?:resentative)?|congress(?:man|woman)|president|gov(?:ernor)?|"
                     r"justice|judge|speaker|leader)\.?\s+([a-z][a-z'’-]+)(\s+[a-z][a-z'’-]+)?", re.I)
 _NOT_A_NAME = frozenset("vote voted votes voting for against on in the a an of to and or who that is was did does "
@@ -149,6 +149,39 @@ def _nominee_case(text: str) -> str:
     return _NAMED_AFTER.sub(fix, text)
 
 
+# "ted cruz voted against ...": a member typed in lower case, with no title.
+_VOTER = re.compile(r"^(?P<name>(?:[A-Za-z][A-Za-z'’.-]*\s+){0,3}?[A-Za-z][A-Za-z'’.-]*)"
+                    r"(?P<verb>\s+(?:(?:has|have|had|also|then|ever|actually|really)\s+){0,2}"
+                    r"(?:voted|votes|never\s+voted|did(?:n['’]t|\s+not)\s+vote)\b)")
+_NOT_A_VOTER = frozenset(
+    "the a an any anyone anybody someone somebody no nobody none everyone everybody all every each most many some several "
+    "both few only just not one two three who what how why when where which people americans voters citizens "
+    "congress senate house republicans republican democrats democrat gop lawmakers senators senator "
+    "representatives representative members member lawmaker he she they we i you it his her their my our your "
+    "this that these those president governor party of in on and or but if has have had did does do was is "
+    "are were states state county city court justices judges".split())
+_NICKNAMES = {"aoc": "Alexandria Ocasio-Cortez", "mtg": "Marjorie Taylor Greene", "bernie": "Bernie Sanders"}
+
+
+def _voter_case(text: str) -> str:
+    """"mitt romney voted for" -> "Mitt Romney voted for"; "aoc voted" -> the
+    member's name. The roll-call reader finds a member by a capitalised name."""
+    m = _VOTER.match(text)
+    if not m:
+        return text
+    name = m.group("name")
+    low = name.lower()
+    if low in _NICKNAMES:
+        name = _NICKNAMES[low]
+    else:
+        words = name.split()
+        if any(w.lower().strip(".") in _NOT_A_VOTER for w in words):
+            return text
+        name = " ".join(w if any(c.isupper() for c in w) else
+                        "-".join(p[:1].upper() + p[1:] for p in w.split("-")) for w in words)
+    return name + text[m.start("verb"):]
+
+
 def _split_subject(rest: str) -> Tuple[str, str]:
     """("the national debt", "36 trillion") for "the national debt 36 trillion"."""
     words = rest.split()
@@ -169,11 +202,13 @@ def as_statement(text: str) -> Asked:
     if not typed:
         return Asked(typed)
     raw = proper(typed)
+    got = as_statement_(raw)
+    named = _voter_case(got.statement)
+    if named != got.statement:
+        got.statement, got.changed = named, True
     if raw != typed:
-        got = as_statement_(raw)
         got.changed = True
-        return got
-    return as_statement_(raw)
+    return got
 
 
 def as_statement_(raw: str) -> Asked:
@@ -206,7 +241,11 @@ def as_statement_(raw: str) -> Asked:
         for i in range(1, len(words)):
             w = words[i].lower()
             if w in _PARTICIPLES or (len(w) > 4 and w.endswith("ed")):
-                out = " ".join(words[:i] + [aux] + words[i:])
+                at = i          # "has unemployment ever been": the verb goes before "ever"
+                while at > 1 and words[at - 1].lower() in ("ever", "never", "always", "also", "really", "actually",
+                                                           "recently", "still", "not", "just"):
+                    at -= 1
+                out = " ".join(words[:at] + [aux] + words[at:])
                 break
     else:
         subject, predicate = _split_subject(rest)

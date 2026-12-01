@@ -33,11 +33,16 @@ here says. It measures reading, and reading is where the errors have been.
 import argparse
 import asyncio
 import json
+import os
 import pathlib
 import time
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
+
+# Test runs read BLS series from FRED, so they never use up the day's BLS requests that
+# the live service needs. Set BLS_VIA_MIRROR= (empty) to measure against BLS itself.
+os.environ.setdefault("BLS_VIA_MIRROR", "1")
 
 OUT = pathlib.Path(__file__).parent / "results" / "grid.json"
 

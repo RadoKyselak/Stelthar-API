@@ -71,6 +71,14 @@ def every_point(text: str, figure_at: int) -> bool:
     return bool(_EVERY_POINT.search(_clause_before(text, figure_at)))
 
 
+_WHOLE_RECORD = re.compile(r"\bever\b|\ball[- ]time\b|\bin (?:u\.?s\.? |american )?history\b|\bon record\b", re.I)
+
+
+def whole_record(text: str) -> bool:
+    """"has it ever been above 10%": a claim about every period on record."""
+    return bool(_WHOLE_RECORD.search(text or ""))
+
+
 def negate(comparator: str) -> str:
     return NEGATED.get(comparator, comparator)
 

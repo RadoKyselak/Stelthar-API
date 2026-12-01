@@ -29,8 +29,9 @@ from claims.parser import parse_claim
 from config import logger
 from evidence.citation import render
 from evidence.datapoint import Datapoint
-from evidence.sources import SourceUnavailable
+from evidence.sources import SourceUnavailable, down_message
 from evidence.datasets import finder
+from utils.redact import scrub
 from services import dataset_tier
 from services.verify_v2 import fetch_structured, has_structured_adapter
 
@@ -264,8 +265,10 @@ _LEVEL_WORDS = {"nation": "the U.S.", "state": "states", "county": "counties",
 
 
 def _found(text: str, found: List[Datapoint], accessed: Optional[date]) -> LookupResult:
+    from evidence.sources import bls
     best = found[0]
     return LookupResult(
+        note=bls.mirror_note(best.series_id),
         query=text, ok=True,
         metric=best.metric, label=best.label,
         value=best.display_value(),
@@ -290,8 +293,7 @@ async def _local_lookup(text: str, parsed, spec: MetricSpec,
         return LookupResult(
             query=text, ok=False, reason=SOURCE_DOWN, degraded=True,
             metric=spec.metric, label=spec.label,
-            headline=(f"{e.source} could not be reached ({e.reason}). This is an "
-                      f"outage on our side, not a statement about the data."))
+            headline=down_message([e.source], lookup=True))
     if dps:
         out = _found(text, dps, accessed)
         out.note = why  # what was corrected: a typo or the wrong state
@@ -341,7 +343,22 @@ async def lookup(query: str, accessed: Optional[date] = None, *, deep: bool = Fa
         if not deep:
             return LookupResult(query=text, ok=False, reason=METRIC_UNKNOWN, deeper=True,
                                 headline="Press Enter to look this up in the record.")
-    r = await _by_rules(query, accessed)
+    middle = _MIDDLE_RENT.sub("median rent", text) if not re.search(r"\d{3}|\$", text) else text
+    r = await _by_rules(middle if middle != text else query, accessed)
+    if middle != text and r.ok:
+        r.query = text
+        r.note = ("Census publishes the median (middle) rent, not the average; that is what is shown."
+                  + (f" {r.note}" if r.note else ""))
+        return r
+    if not r.ok and r.reason == SOURCE_DOWN and deep:
+        # The agency's service didn't answer: find the figure another way.
+        # A sentence gets the full claim check (fact-checks, then the web);
+        # a figure asked for by name is looked up on the web.
+        other = await (_claim_check(text, client_ip) if reads_as_claim(text) else _web_answer(text, client_ip))
+        if other is not None and other.ok:
+            other.note = " ".join(x for x in (f"{r.headline.split(' just now')[0]} just now.", other.note) if x)
+            other.elapsed_seconds = round(time.monotonic() - started, 2)
+            return other
     if not r.ok:
         # "How much are eggs", "how much is gas": a price asked for in plain words.
         priced = re.match(r"^\s*how much (?:is|are|does|do|for)\s+(?:an?\s+|the\s+)?(.+?)(?:\s+cost)?(?:\s+(?:right\s+)?"
@@ -408,6 +425,10 @@ async def lookup(query: str, accessed: Optional[date] = None, *, deep: bool = Fa
     return out
 
 
+# "What's the average rent": the published figure is the median.
+_MIDDLE_RENT = re.compile(r"\b(?:average|typical|normal)\s+(?:monthly\s+)?rent\b", re.I)
+
+
 def _asks_for_a_record(text: str) -> bool:
     """A named bill, a vote, a nutrient in a food: answered by a record."""
     from claims import question
@@ -416,9 +437,9 @@ def _asks_for_a_record(text: str) -> bool:
     if not t:
         return False
     try:
-        from services import derived
+        from services import derived, whole_record
         return bool(bills._ref(t) is not None or votes._ASKS_FOR_RECORD.search(t) or nutrition.asks(t)
-                    or derived._JOBS_ASKED.search(t))
+                    or derived._JOBS_ASKED.search(t) or whole_record.asks(t))
     except Exception:  # noqa: BLE001
         return False
 
@@ -627,10 +648,7 @@ async def _by_rules(query: str, accessed: Optional[date] = None) -> LookupResult
         return done(LookupResult(
             query=text, ok=False, reason=SOURCE_DOWN, degraded=True,
             metric=spec.metric, label=spec.label,
-            headline=(
-                f"{e.source} could not be reached ({e.reason}). This is an "
-                f"outage on our side, not a statement about the data."
-            ),
+            headline=down_message([e.source], lookup=True),
         ))
 
     if not found:
@@ -647,7 +665,7 @@ async def _by_rules(query: str, accessed: Optional[date] = None) -> LookupResult
 
 
 def to_response_dict(r: LookupResult) -> Dict[str, Any]:
-    return {
+    return scrub({
         "query": r.query,
         "ok": r.ok,
         "reason": r.reason,
@@ -665,4 +683,4 @@ def to_response_dict(r: LookupResult) -> Dict[str, Any]:
         "note": r.note,
         "deeper": r.deeper,
         "check": getattr(r, "check", None),
-    }
+    })

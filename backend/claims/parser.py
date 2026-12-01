@@ -1086,6 +1086,8 @@ def parse_claim(text: str) -> ParsedClaim:
         comparator = logic.negate(comparator)
     if claimed is not None and logic.every_point(raw, figure_at):
         logic_blocker = "the claim is about every point in the period (never, always); one figure for it cannot settle that"
+    elif claimed is not None and year is None and logic.whole_record(raw):
+        logic_blocker = "the claim is about the whole record (ever, all-time); one period's figure cannot settle it"
 
     if (spec is not None and claimed is None and year is None and month is None and quarter is None
             and not has_unresolved):

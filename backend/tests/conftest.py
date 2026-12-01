@@ -63,6 +63,19 @@ def finder_off(monkeypatch):
     monkeypatch.setattr(config, "AI_INTERPRETER", False)
 
 
+@pytest.fixture(autouse=True)
+def no_mirror_and_no_pause(monkeypatch):
+    """FRED's copy of BLS is not asked in tests unless a test provides it, and
+    one test's "daily limit" never pauses BLS for the next."""
+    from evidence.sources import bls, fred_mirror
+
+    async def none(*a, **k):
+        return []
+    monkeypatch.setattr(fred_mirror, "_download", none)
+    monkeypatch.setattr(bls, "_paused_until", 0.0)
+    bls._VIA_FRED.clear()
+
+
 @pytest.fixture
 def test_client():
     """Create a TestClient for FastAPI app."""

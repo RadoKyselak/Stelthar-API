@@ -1,98 +1,98 @@
 {
  "wrong": 0,
- "declined": 27,
+ "declined": 24,
  "wrong_rate": 0.0,
- "cells": 707,
- "cells_without_a_figure": 17,
- "cases": 16602,
- "passed": 16575,
- "accuracy": 0.9984,
- "seconds": 170.6,
+ "cells": 716,
+ "cells_without_a_figure": 8,
+ "cases": 16189,
+ "passed": 16165,
+ "accuracy": 0.9985,
+ "seconds": 147.1,
  "by_transform": [
   [
    "under_low",
-   200,
-   213
+   197,
+   209
   ],
   [
    "between_out",
-   199,
-   210
+   196,
+   206
   ],
   [
    "over_high",
-   210,
-   213
+   207,
+   209
   ],
   [
    "alias",
-   4127,
-   4127
+   3826,
+   3826
   ],
   [
    "between_in",
-   210,
-   210
+   206,
+   206
   ],
   [
    "exact",
-   1709,
-   1709
+   1677,
+   1677
   ],
   [
    "hedged",
-   872,
-   872
+   856,
+   856
   ],
   [
    "named",
-   213,
-   213
+   209,
+   209
   ],
   [
    "not_exact",
-   213,
-   213
+   209,
+   209
   ],
   [
    "not_wrong",
-   213,
-   213
+   209,
+   209
   ],
   [
    "number_format",
-   774,
-   774
+   758,
+   758
   ],
   [
    "over_low",
-   213,
-   213
+   209,
+   209
   ],
   [
    "passage",
-   279,
-   279
+   276,
+   276
   ],
   [
    "period_format",
-   1587,
-   1587
+   1557,
+   1557
   ],
   [
    "place_format",
-   1337,
-   1337
+   1309,
+   1309
   ],
   [
    "present",
-   200,
-   200
+   265,
+   265
   ],
   [
    "present_wrong",
-   40,
-   40
+   52,
+   52
   ],
   [
    "state",
@@ -111,50 +111,50 @@
   ],
   [
    "typing",
-   1308,
-   1308
+   1284,
+   1284
   ],
   [
    "under_high",
-   213,
-   213
+   209,
+   209
   ],
   [
    "wrong",
-   213,
-   213
+   209,
+   209
   ]
  ],
  "by_template": [
   [
    "attributed",
-   218,
-   218
+   214,
+   214
   ],
   [
    "bare",
-   218,
-   218
+   214,
+   214
   ],
   [
    "came_in",
-   218,
-   218
+   214,
+   214
   ],
   [
    "front",
-   218,
-   218
+   214,
+   214
   ],
   [
    "percent_word",
-   129,
-   129
+   125,
+   125
   ],
   [
    "plain",
-   218,
-   218
+   214,
+   214
   ],
   [
    "possessive",
@@ -163,40 +163,40 @@
   ],
   [
    "quoted",
-   218,
-   218
+   214,
+   214
   ],
   [
    "stood",
-   218,
-   218
+   214,
+   214
   ]
  ],
  "by_variant": [
   [
    "hedged: about",
-   218,
-   218
+   214,
+   214
   ],
   [
    "hedged: approximately",
-   218,
-   218
+   214,
+   214
   ],
   [
    "hedged: around",
-   218,
-   218
+   214,
+   214
   ],
   [
    "hedged: roughly",
-   218,
-   218
+   214,
+   214
   ],
   [
    "number_format: % spaced",
-   129,
-   129
+   125,
+   125
   ],
   [
    "number_format: M",
@@ -235,18 +235,18 @@
   ],
   [
    "number_format: pct",
-   129,
-   129
+   125,
+   125
   ],
   [
    "number_format: per cent",
-   129,
-   129
+   125,
+   125
   ],
   [
    "number_format: percent",
-   129,
-   129
+   125,
+   125
   ],
   [
    "number_format: tn",
@@ -255,28 +255,28 @@
   ],
   [
    "passage: and",
-   93,
-   93
+   92,
+   92
   ],
   [
    "passage: that year",
-   93,
-   93
+   92,
+   92
   ],
   [
    "passage: two sentences",
-   93,
-   93
+   92,
+   92
   ],
   [
    "period_format: (2023)",
-   139,
-   139
+   137,
+   137
   ],
   [
    "period_format: 6/2022",
-   73,
-   73
+   71,
+   71
   ],
   [
    "period_format: FY 2023",
@@ -295,43 +295,43 @@
   ],
   [
    "period_format: Jun 2022",
-   73,
-   73
+   71,
+   71
   ],
   [
    "period_format: Jun. 2022",
-   73,
-   73
+   71,
+   71
   ],
   [
    "period_format: June of 2022",
-   73,
-   73
+   71,
+   71
   ],
   [
    "period_format: June, 2022",
-   73,
-   73
+   71,
+   71
   ],
   [
    "period_format: as of June 2022",
-   73,
-   73
+   71,
+   71
   ],
   [
    "period_format: back in 2023",
-   139,
-   139
+   137,
+   137
   ],
   [
    "period_format: during 2023",
-   139,
-   139
+   137,
+   137
   ],
   [
    "period_format: during June 2022",
-   73,
-   73
+   71,
+   71
   ],
   [
    "period_format: fiscal 2023",
@@ -340,23 +340,23 @@
   ],
   [
    "period_format: for 2023",
-   139,
-   139
+   137,
+   137
   ],
   [
    "period_format: for June 2022",
-   73,
-   73
+   71,
+   71
   ],
   [
    "period_format: for all of 2023",
-   139,
-   139
+   137,
+   137
   ],
   [
    "period_format: in the year 2023",
-   139,
-   139
+   137,
+   137
   ],
   [
    "period_format: the 2023 fiscal year",
@@ -365,8 +365,8 @@
   ],
   [
    "period_format: throughout 2023",
-   139,
-   139
+   137,
+   137
   ],
   [
    "place_format: TX",
@@ -380,8 +380,8 @@
   ],
   [
    "place_format: across the country",
-   164,
-   164
+   160,
+   160
   ],
   [
    "place_format: for Texas",
@@ -390,33 +390,33 @@
   ],
   [
    "place_format: in America",
-   164,
-   164
+   160,
+   160
   ],
   [
    "place_format: in the U.S.",
-   164,
-   164
+   160,
+   160
   ],
   [
    "place_format: in the US",
-   164,
-   164
+   160,
+   160
   ],
   [
    "place_format: in the United States",
-   164,
-   164
+   160,
+   160
   ],
   [
    "place_format: nationally",
-   164,
-   164
+   160,
+   160
   ],
   [
    "place_format: nationwide",
-   164,
-   164
+   160,
+   160
   ],
   [
    "place_format: the state of",
@@ -425,28 +425,28 @@
   ],
   [
    "present: is",
-   40,
-   40
+   53,
+   53
   ],
   [
    "present: is currently",
-   40,
-   40
+   53,
+   53
   ],
   [
    "present: now stands at",
-   40,
-   40
+   53,
+   53
   ],
   [
    "present: right now",
-   40,
-   40
+   53,
+   53
   ],
   [
    "present: today",
-   40,
-   40
+   53,
+   53
   ],
   [
    "state: front",
@@ -465,33 +465,33 @@
   ],
   [
    "typing: double_spaces",
-   218,
-   218
+   214,
+   214
   ],
   [
    "typing: exclaimed",
-   218,
-   218
+   214,
+   214
   ],
   [
    "typing: lowercase",
-   218,
-   218
+   214,
+   214
   ],
   [
    "typing: prefixed",
-   218,
-   218
+   214,
+   214
   ],
   [
    "typing: trailing_sentence",
-   218,
-   218
+   214,
+   214
   ],
   [
    "typing: uppercase",
-   218,
-   218
+   214,
+   214
   ]
  ],
  "by_metric": [
@@ -502,8 +502,8 @@
   ],
   [
    "real_gdp_growth",
-   247,
-   256
+   166,
+   172
   ],
   [
    "poverty_rate",
@@ -512,8 +512,8 @@
   ],
   [
    "avg_hourly_earnings",
-   145,
-   145
+   151,
+   151
   ],
   [
    "bachelors_or_higher",
@@ -531,14 +531,9 @@
    163
   ],
   [
-   "cpi_car_insurance",
-   406,
-   406
-  ],
-  [
    "cpi_electricity",
-   316,
-   316
+   322,
+   322
   ],
   [
    "cpi_energy",
@@ -557,8 +552,8 @@
   ],
   [
    "cpi_gasoline",
-   296,
-   296
+   302,
+   302
   ],
   [
    "cpi_index",
@@ -567,13 +562,13 @@
   ],
   [
    "cpi_medical",
-   496,
-   496
+   502,
+   502
   ],
   [
    "cpi_new_vehicles",
-   496,
-   496
+   502,
+   502
   ],
   [
    "cpi_rent",
@@ -582,13 +577,13 @@
   ],
   [
    "cpi_shelter",
-   316,
-   316
+   322,
+   322
   ],
   [
    "cpi_used_vehicles",
-   486,
-   486
+   491,
+   491
   ],
   [
    "egg_price",
@@ -647,8 +642,8 @@
   ],
   [
    "labor_force_participation",
-   157,
-   157
+   163,
+   163
   ],
   [
    "median_gross_rent",
@@ -687,8 +682,8 @@
   ],
   [
    "nonfarm_employment",
-   151,
-   151
+   157,
+   157
   ],
   [
    "personal_income",
@@ -702,8 +697,8 @@
   ],
   [
    "producer_price_inflation",
-   157,
-   157
+   163,
+   163
   ],
   [
    "trade_deficit",
@@ -722,8 +717,8 @@
   ],
   [
    "unemployment_rate_black",
-   148,
-   148
+   154,
+   154
   ],
   [
    "unemployment_rate_hispanic",
@@ -747,8 +742,8 @@
   ],
   [
    "unemployment_rate_white",
-   142,
-   142
+   148,
+   148
   ],
   [
    "unemployment_rate_women",
@@ -767,22 +762,22 @@
   ],
   [
    "wage_growth",
-   220,
-   220
+   226,
+   226
   ]
  ],
  "failure_kinds": [
   [
    "under_low: expected Contradicted, got No verdict (agency_publishes_more_than_one_official_figure)",
-   13
+   12
   ],
   [
    "between_out: expected Contradicted, got No verdict (agency_publishes_more_than_one_official_figure)",
-   11
+   10
   ],
   [
    "over_high: expected Contradicted, got No verdict (agency_publishes_more_than_one_official_figure)",
-   3
+   2
   ]
  ],
  "no_cell": [
@@ -793,46 +788,10 @@
    "why": "another place answered: District Of Columbia"
   },
   {
-   "metric": "labor_force_participation",
-   "place": "",
-   "period": "",
-   "why": "no figure (source_unavailable)"
-  },
-  {
-   "metric": "nonfarm_employment",
-   "place": "",
-   "period": "",
-   "why": "no figure (source_unavailable)"
-  },
-  {
    "metric": "jobs_added",
    "place": "",
    "period": "",
    "why": "no figure (data_not_published_for_that_period)"
-  },
-  {
-   "metric": "avg_hourly_earnings",
-   "place": "",
-   "period": "",
-   "why": "no figure (source_unavailable)"
-  },
-  {
-   "metric": "wage_growth",
-   "place": "",
-   "period": "",
-   "why": "no figure (source_unavailable)"
-  },
-  {
-   "metric": "unemployment_rate_black",
-   "place": "",
-   "period": "",
-   "why": "no figure (source_unavailable)"
-  },
-  {
-   "metric": "unemployment_rate_white",
-   "place": "",
-   "period": "",
-   "why": "no figure (source_unavailable)"
   },
   {
    "metric": "coffee_price",
@@ -841,39 +800,21 @@
    "why": "no figure (data_not_published_for_that_period)"
   },
   {
-   "metric": "cpi_gasoline",
+   "metric": "cpi_car_insurance",
    "place": "",
-   "period": "",
+   "period": "in 2023",
    "why": "no figure (source_unavailable)"
   },
   {
-   "metric": "cpi_electricity",
+   "metric": "cpi_car_insurance",
    "place": "",
-   "period": "",
+   "period": "in 2019",
    "why": "no figure (source_unavailable)"
   },
   {
-   "metric": "cpi_shelter",
+   "metric": "cpi_car_insurance",
    "place": "",
-   "period": "",
-   "why": "no figure (source_unavailable)"
-  },
-  {
-   "metric": "cpi_medical",
-   "place": "",
-   "period": "",
-   "why": "no figure (source_unavailable)"
-  },
-  {
-   "metric": "cpi_new_vehicles",
-   "place": "",
-   "period": "",
-   "why": "no figure (source_unavailable)"
-  },
-  {
-   "metric": "cpi_used_vehicles",
-   "place": "",
-   "period": "",
+   "period": "in June 2022",
    "why": "no figure (source_unavailable)"
   },
   {
@@ -883,9 +824,9 @@
    "why": "no figure (source_unavailable)"
   },
   {
-   "metric": "producer_price_inflation",
+   "metric": "real_gdp_growth",
    "place": "",
-   "period": "",
+   "period": "in June 2022",
    "why": "no figure (source_unavailable)"
   }
  ],
@@ -1002,36 +943,6 @@
   },
   {
    "text": "The real gdp growth was between 3.12% and 3.9% in 2019.",
-   "expect": "Contradicted",
-   "got": "No verdict",
-   "why": "agency_publishes_more_than_one_official_figure",
-   "transform": "between_out",
-   "template": "plain",
-   "metric": "real_gdp_growth",
-   "note": ""
-  },
-  {
-   "text": "The real gdp growth was more than 3.12% in June 2022.",
-   "expect": "Contradicted",
-   "got": "No verdict",
-   "why": "agency_publishes_more_than_one_official_figure",
-   "transform": "over_high",
-   "template": "plain",
-   "metric": "real_gdp_growth",
-   "note": ""
-  },
-  {
-   "text": "The real gdp growth was below 1.92% in June 2022.",
-   "expect": "Contradicted",
-   "got": "No verdict",
-   "why": "agency_publishes_more_than_one_official_figure",
-   "transform": "under_low",
-   "template": "plain",
-   "metric": "real_gdp_growth",
-   "note": ""
-  },
-  {
-   "text": "The real gdp growth was between 2.88% and 3.6% in June 2022.",
    "expect": "Contradicted",
    "got": "No verdict",
    "why": "agency_publishes_more_than_one_official_figure",

@@ -22,7 +22,10 @@ and always says which basis produced the number. That also means it works with
 no API key, which keeps the whole tier free.
 """
 import json
+import os
 import statistics
+import time
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional
 
 import httpx
@@ -30,7 +33,7 @@ import httpx
 from config import BLS_API_KEY, logger
 from config.constants import API_TIMEOUTS, RATE_LIMIT_QUOTAS
 from evidence.cache import TTL_IMMUTABLE, TTL_VOLATILE, cached
-from evidence.sources import SourceUnavailable
+from evidence.sources import SourceUnavailable, fred_mirror, recovered
 from evidence.datapoint import ANNUAL, MONTHLY, Datapoint, Geography, Period
 from evidence.excerpt import make as make_excerpt, row as ex_row, units_for
 from evidence.units import INDEX, JOBS, PERCENT, USD, Quantity, parse_number
@@ -96,15 +99,82 @@ def geography_for_series(series_id: str) -> Geography:
     return Geography.national()
 
 
+# Series answered from FRED because BLS did not answer; the answers say so.
+_VIA_FRED: set = set()
+# After BLS says the day's requests are used up, it is not asked again for a while.
+_LIMIT_PAUSE = 3600
+_paused_until = 0.0
+_SHARED_OPEN, _SHARED_CLOSED = 3 * 3600, 30 * 86400
+
+
+def mirror_note(series_id: Optional[str]) -> str:
+    """What to tell the reader when a figure came from FRED, or ""."""
+    if not series_id or series_id not in _VIA_FRED:
+        return ""
+    return ("BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), "
+            "which republishes BLS's series. An annual average computed from its months can differ from BLS's by 0.1.")
+
+
+async def _shared(key: str, ttl: int, load):
+    """BLS rows kept in the shared store, so every server instance does not
+    ask BLS for the same series: that is what used up the day's requests."""
+    from utils import spend_guard
+    store = None
+    try:
+        store = spend_guard.get_store()
+        kept = await store.get_str(f"bls:{key}")
+        if kept:
+            return json.loads(kept)
+    except Exception:  # noqa: BLE001 — the store is an economy, not a dependency
+        store = None
+    rows = await load()
+    if rows and store is not None:
+        try:
+            await store.set_str(f"bls:{key}", json.dumps(rows), ttl)
+        except Exception:  # noqa: BLE001
+            pass
+    return rows
+
+
+async def _from_bls(series_id: str, start_year: int, end_year: int) -> List[Dict[str, Any]]:
+    global _paused_until
+    if time.monotonic() < _paused_until:
+        raise SourceUnavailable("BLS", "daily request limit reached")
+    try:
+        return await _fetch_raw_uncached(series_id, start_year, end_year)
+    except SourceUnavailable as e:
+        if "threshold" in e.reason.lower() or "429" in e.reason:
+            _paused_until = time.monotonic() + _LIMIT_PAUSE
+        raise
+
+
 async def _fetch_raw(series_id: str, start_year: int, end_year: int) -> List[Dict[str, Any]]:
-    """Cached. Keyless BLS allows 25 requests/day, which a single eval run
-    exhausts; a closed year's observations never change, so re-fetching them is
-    pure waste of a scarce quota."""
-    ttl = TTL_VOLATILE if end_year >= _CURRENT_YEAR else TTL_IMMUTABLE
-    return await cached(
-        "bls", f"{series_id}:{start_year}:{end_year}", ttl,
-        lambda: _fetch_raw_uncached(series_id, start_year, end_year),
-    )
+    """A series from BLS, cached on this instance and in the shared store;
+    from FRED's copy when BLS cannot be asked (or when BLS_VIA_MIRROR is set,
+    so that test runs spend none of the day's BLS requests)."""
+    open_year = end_year >= _CURRENT_YEAR
+    key = f"{series_id}:{start_year}:{end_year}"
+    if os.getenv("BLS_VIA_MIRROR") and fred_mirror.fred_id(series_id):
+        rows = await fred_mirror.rows(series_id, start_year, end_year)
+        if rows:
+            _VIA_FRED.add(series_id)
+            return rows
+    try:
+        rows = await cached(
+            "bls", key, TTL_VOLATILE if open_year else TTL_IMMUTABLE,
+            lambda: _shared(key, _SHARED_OPEN if open_year else _SHARED_CLOSED,
+                            lambda: _from_bls(series_id, start_year, end_year)),
+        )
+    except SourceUnavailable:
+        rows = await fred_mirror.rows(series_id, start_year, end_year)
+        if not rows:
+            raise
+        logger.warning("BLS unavailable; %s read from FRED", series_id)
+        recovered("BLS")
+        _VIA_FRED.add(series_id)
+        return rows
+    _VIA_FRED.discard(series_id)
+    return rows
 
 
 async def _fetch_raw_uncached(series_id: str, start_year: int, end_year: int) -> List[Dict[str, Any]]:
@@ -155,6 +225,18 @@ def _published_annual(rows: List[Dict[str, Any]], year: int) -> Optional[Dict[st
     return None
 
 
+def _mean_as_published(raws: List[str], values: List[float], decimals: int) -> float:
+    """The mean rounded half up, as BLS rounds. In binary the mean of rates that
+    average 4.35 is 4.3499..., which rounds down to 4.3; BLS publishes 4.4."""
+    try:
+        total = sum(Decimal(r.replace(",", "")) for r in raws) if len(raws) == len(values) else None
+    except InvalidOperation:
+        total = None
+    if total is None:
+        total = sum(Decimal(str(v)) for v in values)
+    return float((total / len(values)).quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP))
+
+
 def _annual_value(rows: List[Dict[str, Any]], year: int):
     """Return (value, basis, n_months) for a year, or (None, reason, n).
 
@@ -176,8 +258,8 @@ def _annual_value(rows: List[Dict[str, Any]], year: int):
         # one-decimal rates carries three decimals of false precision, and that
         # spurious precision is enough to make a correctly-quoted claim look
         # wrong when compared digit for digit.
-        decimals = max((len(r.split(".", 1)[1]) for r in raws if "." in r), default=1)
-        return (round(statistics.fmean(values), decimals),
+        decimals = max((len(r.split(".", 1)[1]) for r in raws if "." in r), default=0)
+        return (_mean_as_published(raws, values, decimals),
                 f"computed as the mean of 12 monthly observations, to {decimals} dp", 12)
     if values:
         return None, f"only {len(values)} of 12 months published for {year}", len(values)

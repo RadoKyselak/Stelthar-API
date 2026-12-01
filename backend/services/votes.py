@@ -36,6 +36,7 @@ ONLY_ROLL_CALL = "This reads the recorded vote, not the reasons for it or what t
 
 FOR, AGAINST, NOT_FOR, ABSENT = "for", "against", "not_for", "absent"
 ALL, NONE, COUNT, MOST = "all", "none", "count", "most"
+EVERYONE = "*"          # a "party" read that counts every member
 UPPER, LOWER = "Senate", "House"
 
 _NUM_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
@@ -62,7 +63,7 @@ _QUANT = re.compile(
     r"(?:at least|no fewer than|no less than|more than|over|fewer than|less than|under|at most|no more than)\s+"
     + _NUM + r"(?:\s+of(?: the)?)?|"
     r"most(?: of the)?|(?:a|the) majority of(?: the)?|more than half(?: of the| of)?|"
-    r"no|zero|none of the|not a single|not one|"
+    r"any(?:\s+of(?: the)?)?|no|zero|none of the|not a single|not one|"
     r"(?:only|just|exactly)\s+" + _NUM + r"|a single|" + _NUM + r")\s+"
     r"(?:(?P<ch1>House|Senate)\s+)?" + _PARTY_WORD + r"(?:\s+(?:in the\s+)?(?P<role>" + _ROLE + r"))?"
     r"(?:\s+in\s+the\s+(?P<ch2>House|Senate))?\b", re.I)
@@ -178,6 +179,31 @@ def _member_before(text: str, at: int) -> Optional[Tuple[str, str]]:
     return " ".join(words), _chamber_of(m.group("title") or "", text)
 
 
+# "Did anyone vote against it", "nobody voted no": every member, of any party.
+# It opens its clause: "Senator Jane Nobody voted" is a person.
+_ANYBODY = re.compile(
+    r"(?:^|[,;:]\s*|\b(?:that|and|but|while|whereas|true|actually)\s+)(?:(?P<any>any ?one|any ?body|some ?one|some ?body|any\s+(?:single\s+)?(?:senators?|representatives?|"
+    r"members?(?: of (?:Congress|the House))?|lawmakers?))|"
+    r"(?P<none>nobody|no ?one|no\s+(?:senators?|representatives?|members?|lawmakers?))|"
+    r"(?P<all>every ?one|every ?body|every\s+(?:single\s+)?(?:senator|representative|member|lawmaker)))"
+    r"(?:\s+(?:in\s+(?:the\s+)?)?(?P<ch>House|Senate))?(?:\s+(?:actually|ever|really|even|else))?\s*$", re.I)
+
+
+def _anybody_read(text: str, at: int) -> Optional[Read]:
+    m = _ANYBODY.search(text[:at])
+    if not m:
+        return None
+    said = m.group(0).lower()
+    chamber = (m.group("ch") or "").title() or (UPPER if "senator" in said else
+                                                LOWER if "representative" in said or "house" in said else "")
+    r = Read(kind="party", party=EVERYONE, chamber=chamber)
+    if m.group("any"):
+        r.quantity, r.number, r.op = COUNT, 1, "ge"
+    else:
+        r.quantity = NONE if m.group("none") else ALL
+    return r
+
+
 def _party_read(text: str, at: int) -> Optional[Read]:
     before = text[:at]
     m = None
@@ -213,6 +239,8 @@ def _party_read(text: str, at: int) -> Optional[Read]:
     elif q.startswith(("every", "all", "each", "unanimously")):
         r.quantity = ALL
         r.number = _number(q) if re.search(r"\d", q) else None
+    elif q == "any" or q.startswith("any of"):
+        r.quantity, r.number, r.op = COUNT, 1, "ge"
     elif q in ("no", "zero", "none of the", "not a single", "not one"):
         r.quantity = NONE
     else:
@@ -240,7 +268,7 @@ def read(text: str, bill_span: Optional[Tuple[int, int]] = None) -> Optional[Rea
         rest = t[:bill_span[0]] + "BILL" + t[bill_span[1]:]
     voted = _VOTED.search(rest)
     if voted:
-        r = _party_read(rest, voted.start())
+        r = _party_read(rest, voted.start()) or _anybody_read(rest, voted.start())
         if r is None:
             who = _member_before(rest, voted.start())
             if who:
@@ -414,13 +442,13 @@ def _outcome(v: dict) -> str:
 def _counts(v: dict, party: str) -> Dict[str, int]:
     out = {rollcall.YEA: 0, rollcall.NAY: 0, rollcall.PRESENT: 0, rollcall.NOT_VOTING: 0}
     for m in v["members"]:
-        if (m["party"] or "").upper().startswith(party):
+        if party == EVERYONE or (m["party"] or "").upper().startswith(party):
             out[m["vote"]] = out.get(m["vote"], 0) + 1
     return out
 
 
 def _party_name(p: str, n: int = 2) -> str:
-    return {"R": "Republican", "D": "Democrat", "I": "independent"}[p] + ("" if n == 1 else "s")
+    return {"R": "Republican", "D": "Democrat", "I": "independent", EVERYONE: "member"}[p] + ("" if n == 1 else "s")
 
 
 def _vote_rows(v: dict, cited: str):
@@ -463,6 +491,9 @@ def _judge_member(r: Read, votes: List[dict], subject: str) -> Optional[Verdict]
     # then. The chamber the claim's title names wins; the other is a fallback.
     named = [f for f in found if f[0]["chamber"] == r.chamber]
     found = named or found
+    want = _tokens(r.name)
+    if len(found) > 1 and len(want) > 1:    # a given name picks between two of one surname
+        found = [f for f in found if f[1]["first"] and _same_given(_tokens(f[1]["first"])[0], want[0])] or found
     if len(found) != 1:
         return None
     v, m = found[0]
@@ -512,6 +543,9 @@ def _judge_party(r: Read, votes: List[dict], subject: str) -> Optional[Verdict]:
         return None
     if r.quantity == COUNT and not r.chamber and len(outcomes) > 1:
         good = any(outcomes)
+        if good:        # the chamber that settles it is told first
+            order = sorted(range(len(outcomes)), key=lambda i: not outcomes[i])
+            lines, dps = [lines[i] for i in order], [dps[i] for i in order]
     else:
         good = all(outcomes)
     caveats = [ONLY_ROLL_CALL]

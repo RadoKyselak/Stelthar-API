@@ -23,6 +23,7 @@ from utils.request_limits import client_ip as _client_ip, limit
 from utils.validation import ValidationError
 from middleware.context import RequestContextMiddleware, get_request_id
 from middleware.security import SecurityMiddleware
+from middleware.scrub import KeyScrubMiddleware
 from exceptions import MiradorException, CircuitBreakerOpenException
 
 _DOCS = config.ENABLE_API_DOCS
@@ -55,9 +56,11 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],
 )
-# Outermost: security headers and the body-size cap apply to every response,
+# Near the outside: security headers and the body-size cap apply to every response,
 # including errors and CORS preflights.
 app.add_middleware(SecurityMiddleware)
+# Outermost, so it sees every response as it leaves: no configured key goes out.
+app.add_middleware(KeyScrubMiddleware)
 
 verification_service = VerificationService()
 

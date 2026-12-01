@@ -109,7 +109,13 @@ async def _history(spec, geo=None) -> List[Tuple[date, float]]:
             sid = spec.state_series_monthly.format(fips=geo.fips)
         elif geo is not None and geo.level != "nation":
             return []
-        rows = await derived._bls_monthly(sid, start - (1 if spec.bls_kind == "cpi_yoy" else 0), now.year)
+        first = start - (1 if spec.bls_kind == "cpi_yoy" else 0)
+        # A drawing never spends one of the day's BLS requests when FRED has the series.
+        from evidence.sources import fred_mirror
+        rows = [(date(int(r["year"]), int(r["period"][1:]), 1), float(r["value"]))
+                for r in reversed(await fred_mirror.rows(sid, first, now.year)) if r["period"] != "M13"]
+        if not rows:
+            rows = await derived._bls_monthly(sid, first, now.year)
         if spec.bls_kind != "cpi_yoy":
             return rows
         by = dict(rows)
@@ -276,7 +282,9 @@ async def check(text: str, parsed) -> Optional[Verdict]:
             return None             # what has not happened yet is on no record
         want = question.direction(text)
         judged = question.judgment(text)
-        economy = bool(re.search(r"\bthe economy\b|\bhow(?:['’]s| is)\s+(?:the\s+)?economy\b", text, re.I))
+        # "How many jobs did the economy add" asks about jobs, not how the economy is.
+        economy = bool(re.search(r"\bthe economy\b|\bhow(?:['’]s| is)\s+(?:the\s+)?economy\b", text, re.I)) \
+            and not re.search(r"\bjobs?\b|\bpayrolls?\b|\bunemploy|\binflation\b|\bwages?\b", text, re.I)
         if not (want or judged or economy or _CAUSED.search(text)):
             return None
         spec, label, level = _subject(text, parsed)

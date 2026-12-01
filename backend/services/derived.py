@@ -260,8 +260,12 @@ def _verdict(outcome: str, headline: str, claimed: str, official: str, dps, cave
 
 # ------------------------------------------------------------------ direction
 
-_SHRANK_RE = re.compile(r"\b(shr[au]nk|contract(?:ed|s)|declined|fell|shrinks|went into reverse)\b", re.I)
-_GREW_RE = re.compile(r"\b(grew|expanded|grows|expands)\b", re.I)
+_SHRANK_RE = re.compile(r"\b(shr[au]nk|contract(?:ed|s)|declined|fell|shrinks|went into reverse|negative growth|"
+                        r"growth (?:was |is )?negative)\b", re.I)
+_GREW_RE = re.compile(r"\b(grew|expanded|grows|expands|positive growth|growth (?:was |is )?positive)\b", re.I)
+# Words that make "the economy grew in 2023" a claim about how much, or why.
+_HOW_MUCH = re.compile(r"\b(faster|slower|more|less|than|record|strong\w*|slow\w*|fast\w*|best|worst|most|least|because|"
+                       r"under|since|between|from|by|until|before|after)\b", re.I)
 _LOST_JOBS_RE = re.compile(r"\b(lost|shed|cut|eliminated|losing|shedding)\s+(?:\w+\s+)?jobs\b"
                           r"|\bjobs?\s+(?:fell|declined|dropped|shrank)\b"
                           r"|\bpayrolls?\s+(?:fell|declined|dropped|shrank|contracted)\b", re.I)
@@ -284,7 +288,11 @@ async def _direction(text: str) -> Optional[Verdict]:
     topic = _topic(text)
     obs, freq = _subject_period(text)
     if obs is None:
-        return None
+        years = re.findall(r"\b((?:19|20)\d\d)\b", text)
+        if len(years) != 1 or topic not in ("gdp", "jobs") or _HOW_MUCH.search(text) \
+                or re.search(r"\bmonth\b|\bquarter\b|\bhalf\b|\bfiscal\b", text, re.I):
+            return None
+        obs, freq = date(int(years[0]), 1, 1), "A"
     if topic == "jobs":
         # One industry's jobs, or private payrolls, are not total payrolls.
         from claims.parser import _PRIVATE_PAYROLLS_RE, _SECTOR_RE
@@ -295,12 +303,58 @@ async def _direction(text: str) -> Optional[Verdict]:
         if not down and not _GREW_RE.search(text):
             return None
         return await op_direction("gdp", obs, down)
-    if topic == "jobs" and freq == "M":
+    if topic == "jobs" and freq in ("M", "A"):
         lost = bool(_LOST_JOBS_RE.search(text))
         if not lost and not _ADDED_JOBS_RE.search(text):
             return None
-        return await op_direction("jobs", obs, lost)
+        return await (op_direction("jobs", obs, lost) if freq == "M" else _year_of_jobs(obs.year, lost))
+    if topic == "gdp" and freq == "A":
+        down = bool(_SHRANK_RE.search(text))
+        if not down and not _GREW_RE.search(text):
+            return None
+        return await _year_of_gdp(obs.year, down)
     return None
+
+
+async def _year_of_gdp(year: int, down: bool) -> Optional[Verdict]:
+    """"The economy shrank in 2020": the sign of the year's real GDP growth."""
+    rows = await _rows(GDP_ANNUAL, date(year, 1, 1), date(year, 1, 1))
+    if not rows:
+        return None
+    obs, v = rows[0]
+    quarters = [(d, q) for d, q in await _rows(GDP, date(year, 1, 1), date(year, 12, 31)) if q < 0]
+    said = "shrank" if down else "grew"
+    right = (v < 0) if down else (v > 0)
+    dp = _datapoint(GDP_ANNUAL, obs, v, f"{v:.1f}",
+                    make_excerpt([ex_row(f"{year}", f"{v:.1f}", cited=True)], units=GDP_ANNUAL.units),
+                    metric="real_gdp_growth", basis="latest estimate")
+    head = (f"BEA reports real GDP {'fell' if v < 0 else 'rose'} {abs(v):.1f}% in {year} from the year before: "
+            f"over the year, the economy {'shrank' if v < 0 else 'grew'}.")
+    caveats = []
+    if quarters and v > 0:
+        names = ", ".join(_when(d, "Q") for d, _ in quarters)
+        caveats.append(f"It did shrink within the year: real GDP fell in {names}.")
+    return _verdict(SUPPORTED if right else CONTRADICTED, head, said, f"{v:+.1f}%", [dp], caveats)
+
+
+async def _year_of_jobs(year: int, lost: bool) -> Optional[Verdict]:
+    """"The U.S. lost jobs in 2020": payrolls in December against the December before."""
+    before, after = date(year - 1, 12, 1), date(year, 12, 1)
+    vals = dict(await _rows(PAYEMS, before, after))
+    if before not in vals or after not in vals:
+        return None
+    change = round(vals[after] - vals[before])
+    right = change < 0 if lost else change > 0
+    said = "lost jobs" if lost else "added jobs"
+    dp = _datapoint(PAYEMS, after, change * 1000.0, f"{change:+,}",
+                    make_excerpt([ex_row(_when(before, "M"), f"{vals[before]:,.0f}"),
+                                  ex_row(_when(after, "M"), f"{vals[after]:,.0f}", cited=True)],
+                                 units=PAYEMS.units, note=f"Change: {change:+,} thousand."),
+                    metric="jobs_added", label="Change in total nonfarm payroll employment",
+                    basis=f"December {year - 1} to December {year}")
+    head = (f"BLS payrolls went from {vals[before]:,.0f}k in December {year - 1} to {vals[after]:,.0f}k in December "
+            f"{year}, a change of {change:+,}k jobs.")
+    return _verdict(SUPPORTED if right else CONTRADICTED, head, said, f"{change:+,}k jobs", [dp])
 
 
 async def op_direction(topic: str, obs: date, down: bool) -> Optional[Verdict]:
@@ -560,14 +614,17 @@ _JOBS_BY = re.compile(
     r"(?P<who2>biden|trump|obama|bush|clinton|reagan)\b", re.I)
 
 
-_JOBS_ASKED = re.compile(r"\bjobs\b.{0,40}?\b(?:under|during|by)\s+(?:president\s+)?(biden|trump|obama|bush|clinton|reagan)\b"
-                         r"|\b(biden|trump|obama|bush|clinton|reagan)\b.{0,30}?\b(?:creat|add)\w*\b.{0,20}?\bjobs\b", re.I)
+# "the Tax Cuts and Jobs Act" is a law, not a count of jobs.
+_JOBS_ASKED = re.compile(r"\bjobs\b(?!\s+(?:act|bill|law|plan)\b).{0,40}?\b(?:under|during|by)\s+(?:president\s+)?"
+                         r"(biden|trump|obama|bush|clinton|reagan)\b"
+                         r"|\b(biden|trump|obama|bush|clinton|reagan)\b.{0,30}?\b(?:creat|add)\w*\b.{0,20}?"
+                         r"\bjobs\b(?!\s+(?:act|bill|law|plan)\b)", re.I)
 
 
 async def _jobs_in_term(text: str) -> Optional[Verdict]:
     m = _JOBS_BY.search(text)
     asked = None if m else _JOBS_ASKED.search(text)
-    if asked and not re.search(r"\d", text):
+    if asked and not re.search(r"\d", text) and not re.search(r"\bsign(?:ed|s)?\b|\bveto|\bvot(?:e|ed|es)\b|\bpass(?:ed|es)?\b", text, re.I):
         return await _jobs_asked((asked.group(1) or asked.group(2)).lower())
     if not m or re.search(r"\b(?:19|20)\d\d\b|\bsince\b|\bmonth\b|\bquarter\b|\blast year\b|\bthis year\b",
                           text, re.I):
@@ -1080,6 +1137,10 @@ def reads_as_computed(text: str) -> bool:
 async def check(text: str, parsed) -> Optional[Verdict]:
     """A computed answer for the claim, or None to run the normal pipeline."""
     try:
+        from services import whole_record
+        v = await whole_record.check(text, parsed)
+        if v is not None:
+            return v
         for step in (_item_change, _jobs_in_term, _direction, _change_since):
             v = await step(text)
             if v is not None:
