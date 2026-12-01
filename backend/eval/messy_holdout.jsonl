@@ -1,0 +1,52 @@
+# Held out: written after the engine was tuned on messy_queries.jsonl and scored once, as is.
+# Misses here are the honest measure and the next work list. Do not tune on these; add new ones instead.
+{"q": "has the fda approved wegovy", "want": "verdict", "is": "Supported"}
+{"q": "did the senate confirm ketanji brown jackson", "want": "answered"}
+{"q": "was obamacare signed into law", "want": "verdict", "is": "Supported"}
+{"q": "did the house pass the inflation reduction act", "want": "verdict", "is": "Supported"}
+{"q": "did manchin vote for the inflation reduction act", "want": "verdict", "is": "Supported"}
+{"q": "did sen. collins vote against the inflation reduction act?", "want": "verdict", "is": "Supported"}
+{"q": "is it true no republicans voted for the inflation reduction act in the senate", "want": "verdict", "is": "Supported"}
+{"q": "did the american rescue plan pass", "want": "verdict", "is": "Supported"}
+{"q": "was the tax cuts and jobs act passed in 2017", "want": "verdict", "is": "Supported"}
+{"q": "did unemployment hit 14.8% in april 2020", "want": "verdict", "is": "Supported"}
+{"q": "was the unemployment rate 10% in 2023?", "want": "verdict", "is": "Contradicted"}
+{"q": "is it true inflation was 8% in 2022", "want": "verdict", "is": "Supported"}
+{"q": "ok so was gdp growth 2.9% in 2023", "want": "verdict", "is": "Supported"}
+{"q": "apparently the deficit was $1.8T in fy2024", "want": "verdict", "is": "Supported"}
+{"q": "they say california has 39 million people", "want": "verdict", "is": "Supported"}
+{"q": "was median household income 80,610 in 2023", "want": "verdict", "is": "Supported"}
+{"q": "did mortgage rates go above 7% in october 2023", "want": "verdict", "is": "Supported"}
+{"q": "does an apple have 95 calories", "want": "answered"}
+{"q": "is there 6 grams of protein in an egg", "want": "answered"}
+{"q": "did obama create 11 million jobs", "want": "answered"}
+{"q": "are prices going up", "want": "answered"}
+{"q": "is the unemployment rate rising", "want": "answered"}
+{"q": "has inflation come down", "want": "answered"}
+{"q": "are mortgage rates falling", "want": "answered"}
+{"q": "is electricity getting more expensive", "want": "answered"}
+{"q": "is gas expensive right now", "want": "figure", "has": "a year earlier"}
+{"q": "is the national debt out of control", "want": "figure", "has": "debt"}
+{"q": "how high is inflation", "want": "figure", "has": "inflation"}
+{"q": "whats unemployment at", "want": "figure", "has": "nemployment"}
+{"q": "current inflation rate", "want": "figure", "has": "inflation"}
+{"q": "how much are eggs", "want": "figure", "has": "eggs"}
+{"q": "what's the price of gas", "want": "figure", "has": "gasoline"}
+{"q": "federal minimum wage", "want": "figure", "has": "7.25"}
+{"q": "us population", "want": "figure", "has": "opulation"}
+{"q": "poverty rate in mississippi", "want": "figure", "has": "ississippi"}
+{"q": "unemployment in FL 2023", "want": "figure", "has": "Florida"}
+{"q": "califronia unemployment rate", "want": "figure", "has": "California"}
+{"q": "how many calories are in an avocado", "want": "figure", "has": "calories"}
+{"q": "how much sugar is in a can of coke", "want": "figure", "has": "sugar"}
+{"q": "how did the house vote on the chips act", "want": "figure", "has": "roll call"}
+{"q": "who voted for the american rescue plan", "want": "figure", "has": "roll call"}
+{"q": "how did ohio senators vote on the infrastructure bill", "want": "figure", "has": "OH"}
+{"q": "what did the senate vote on yesterday", "want": "choices"}
+{"q": "did the senate pass anything today", "want": "choices"}
+{"q": "is trump a good president", "want": "none"}
+{"q": "will the fed cut rates next month", "want": "none"}
+{"q": "is bitcoin going up", "want": "none"}
+{"q": "who is the best senator", "want": "none"}
+{"q": "is climate change real", "want": "none"}
+{"q": "thanks!", "want": "none"}

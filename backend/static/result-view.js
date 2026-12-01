@@ -114,6 +114,94 @@
 .mv-claim-b { padding: 4px 0 16px; }
 .mv-claim-b > .mv-note:first-child { margin-top: 0; }
 .mv-claims .mv-fig { font-size: 24px; }
+
+/* Charts: drawn from the answer's own numbers; every one has the same facts in words. */
+.mv-chart { margin-top: 14px; padding: 12px 12px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.mv-chart .mv-label { margin-bottom: 6px; }
+.mv-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.mv-ax { font: 500 10.5px ui-sans-serif, -apple-system, "Segoe UI", sans-serif; fill: #6b6b6b; }
+.mv-lab { font: 600 12px ui-sans-serif, -apple-system, "Segoe UI", sans-serif; fill: #0b0b0b; }
+.mv-lab.mv-b { font-weight: 700; }
+.mv-axis-line { stroke: #0b0b0b; stroke-width: 2; }
+.mv-tick { stroke: #0b0b0b; stroke-width: 1.5; }
+.mv-dash { stroke: #0b0b0b; stroke-width: 2; stroke-dasharray: 5 4; }
+.mv-grid { stroke: var(--line); stroke-width: 1; }
+.mv-band-claim { fill: #cdeed6; }
+.mv-band-match { fill: #fde3a7; }
+.mv-dot-official { fill: #0b0b0b; }
+.mv-dot-claim { fill: #fff; stroke: #0b0b0b; stroke-width: 2.4; }
+.mv-dot-wrong { fill: #b91c1c; }
+.mv-dot-mark { fill: #ffe58a; stroke: #0b0b0b; stroke-width: 2; }
+.mv-gap { fill: none; stroke: #b91c1c; stroke-width: 2; }
+.mv-gap-t { fill: #b91c1c; }
+.mv-line { fill: none; stroke: #0b0b0b; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.mv-line-2 { stroke: #d81e28; }
+.mv-line-before { stroke: #b9b9b4; stroke-width: 1.7; }
+.mv-line-heavy { stroke-width: 3.2; }
+.mv-spark .mv-line { stroke-width: 3; }
+.mv-shade { fill: #ffe58a; opacity: .55; }
+.mv-sides { display: flex; justify-content: space-between; margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--ink2); }
+.mv-seat { margin: 8px 0 0; font-size: 13px; color: var(--ink); min-height: 1.5em; }
+.mv-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; color: var(--ink2); }
+.mv-key i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 50%; border: 2px solid; vertical-align: -1px; }
+.mv-chart-key { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.mv-delta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; }
+.mv-delta b { font-size: 22px; line-height: 1.1; letter-spacing: -.02em; }
+.mv-delta span { font-size: 12.5px; color: var(--muted); }
+.mv-snap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border: 0; padding: 0; }
+.mv-snap-t { padding: 10px; border-radius: 10px; background: var(--subtle); min-width: 0; }
+.mv-snap-t span { display: block; font-size: 12px; color: var(--ink2); }
+.mv-snap-t b { display: block; font-size: 24px; line-height: 1.2; letter-spacing: -.03em; }
+.mv-snap-t em { display: block; font-style: normal; font-size: 11px; color: var(--muted); }
+.mv-spark { display: block; width: 100%; height: 30px; margin-top: 6px; }
+.mv-steps { list-style: none; margin: 6px 0 2px; padding: 0; }
+.mv-step { position: relative; padding: 0 0 14px 28px; }
+.mv-step::before { content: ""; position: absolute; left: 4px; top: 3px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--bg); border: 3px solid #0b0b0b; }
+.mv-step.mv-on::before { background: #0b0b0b; }
+.mv-step.mv-last.mv-on::before { background: #ffe58a; }
+.mv-step::after { content: ""; position: absolute; left: 12px; top: 21px; bottom: -3px; width: 2px; background: #0b0b0b; }
+.mv-step.mv-last { padding-bottom: 0; }
+.mv-step.mv-last::after { display: none; }
+.mv-step b { display: block; font-size: 14px; line-height: 1.3; }
+.mv-step span { font-size: 12.5px; color: var(--muted); }
+.mv-labelcard { padding: 0; overflow: hidden; border: 2px solid #0b0b0b; }
+.mv-lh { padding: 10px 12px; background: #0b0b0b; color: #fff; }
+.mv-lh b { display: block; font-size: 17px; }
+.mv-lh span { font-size: 12px; color: #b9b9b4; }
+.mv-labelcard p { margin: 0; padding: 10px 12px; border-top: 1px solid var(--line); }
+.mv-labelcard p i { display: block; font-style: normal; font-size: 12px; font-weight: 700; }
+.mv-labelcard p span { display: block; font-size: 13.5px; margin-top: 2px; }
+.mv-on-label i::before { content: "✓  "; color: #15803d; }
+.mv-off-label { background: #fdf1f0; }
+.mv-off-label i::before { content: "✕  "; color: #b91c1c; }
+.mv-paper { padding: 16px 18px; border: 1px solid #cfcfc9; border-radius: 2px; box-shadow: 0 8px 22px rgba(0,0,0,.09); }
+.mv-kicker { display: block; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.mv-paper b { display: block; margin: 8px 0 6px; font: 700 18px Georgia, "Times New Roman", serif; }
+.mv-paper p { margin: 0 0 8px; font: 500 15px/1.4 Georgia, "Times New Roman", serif; }
+.mv-paper mark { background: #ffe58a; color: #0b0b0b; padding: 1px 3px; }
+.mv-paper em { font: italic 13px Georgia, "Times New Roman", serif; color: var(--ink2); }
+.mv-rule { height: 6px; margin-top: 9px; border-radius: 3px; background: #ececE7; }
+.mv-nf { border: 3px solid #0b0b0b; border-radius: 0; padding: 10px 12px; }
+.mv-nf h4 { margin: 0; font: 800 26px/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: -.02em; }
+.mv-nf p { margin: 4px 0 6px; font-size: 12px; }
+.mv-nf-bar { height: 9px; background: #0b0b0b; }
+.mv-nf-bar.mv-thin { height: 4px; margin-bottom: 10px; }
+.mv-nf-cal { display: flex; justify-content: space-between; align-items: baseline; font: 800 19px "Helvetica Neue", Arial, sans-serif; }
+.mv-nf-cal b { font-size: 38px; line-height: 1.15; }
+.mv-cmp { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: center; margin-top: 6px; font-size: 12.5px; font-weight: 700; }
+.mv-track { display: block; }
+.mv-cbar { display: block; height: 14px; border-radius: 3px; background: #0b0b0b; min-width: 3px; }
+.mv-cbar.mv-claimbar { background: transparent; box-shadow: inset 0 0 0 2px #b91c1c; }
+.mv-cmp em { font-style: normal; text-align: right; }
+.mv-choices { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.mv-choice { text-align: left; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+  color: var(--ink); font-size: 13.5px; line-height: 1.4; cursor: pointer; }
+.mv-choice:hover { border-color: var(--ink); background: var(--subtle); }
+.mv-choice-t { margin: 0; font-size: 13.5px; color: var(--ink2); }
+.mv-next { flex-direction: row; flex-wrap: wrap; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.mv-next .mv-label { flex-basis: 100%; }
+.mv-next .mv-choice { border: 1.5px solid #0b0b0b; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
 `;
 
   function el(tag, cls, text) {
@@ -331,6 +419,394 @@
     return sec;
   }
 
+  // ---------------------------------------------------------------- charts
+  // Drawn from numbers the API sends (backend/services/charts.py). Every chart
+  // carries the same facts in words; a shape this file does not know is skipped.
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  function svgEl(tag, attrs, text) {
+    const e = document.createElementNS(SVG_NS, tag);
+    Object.keys(attrs || {}).forEach((k) => e.setAttribute(k, String(attrs[k])));
+    if (text !== undefined) e.textContent = String(text);
+    return e;
+  }
+  // A seat's colour says who (party). Its fill says how they voted: filled for,
+  // outlined against, grey for not voting. Colour never marks an answer good or bad.
+  const PARTY_COLOR = { D: "#0015bc", R: "#d81e28", I: "#7a4fbf" };
+  const PARTY_NAME = { D: "Democrats", R: "Republicans", I: "Independents" };
+  const ABSTAIN = "#b4b4ae";
+  const VOTE_WORD = { y: "voted for", n: "voted against", o: "did not vote" };
+  const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
+    "October", "November", "December"];
+  function monthLabel(ym, short) {
+    const m = /^(\d{4})-(\d{2})$/.exec(String(ym || ""));
+    if (!m) return String(ym || "");
+    const name = MONTHS_LONG[Number(m[2]) - 1] || "";
+    return `${short ? name.slice(0, 3) : name} ${m[1]}`.trim();
+  }
+  function unitValue(v, unit) {
+    if (unit === "%") return `${v.toFixed(1)}%`;
+    const a = Math.abs(v);
+    const pre = unit === "$" ? "$" : "";
+    if (a >= 1e12) return `${pre}${(v / 1e12).toFixed(2)}T`;
+    if (a >= 1e9) return `${pre}${(v / 1e9).toFixed(1)}B`;
+    if (a >= 1e6) return `${pre}${(v / 1e6).toFixed(1)}M`;
+    if (a >= 1e4) return `${pre}${Math.round(v).toLocaleString("en-US")}`;
+    return unit === "$" ? `$${v.toFixed(2)}` : String(Math.round(v * 100) / 100);
+  }
+
+  /** Where each seat of a chamber sits: arcs filled left to right. */
+  function seatLayout(total, cx, cy, small) {
+    const rows = small ? 5 : 11;
+    const r0 = small ? 96 : 84, r1 = small ? 232 : 268;
+    const radii = [];
+    for (let i = 0; i < rows; i += 1) radii.push(r0 + (r1 - r0) * i / (rows - 1));
+    const sum = radii.reduce((a, b) => a + b, 0);
+    const raw = radii.map((r) => total * r / sum);
+    const counts = raw.map(Math.floor);
+    let left = total - counts.reduce((a, b) => a + b, 0);
+    raw.map((x, i) => [x - counts[i], i]).sort((a, b) => b[0] - a[0]).forEach((p) => { if (left > 0) { counts[p[1]] += 1; left -= 1; } });
+    const seats = [];
+    radii.forEach((r, k) => {
+      for (let j = 0; j < counts[k]; j += 1) seats.push([Math.PI - Math.PI * (j + 0.5) / counts[k], r]);
+    });
+    seats.sort((a, b) => (b[0] - a[0]) || (a[1] - b[1]));
+    return seats.map((s) => [cx + s[1] * Math.cos(s[0]), cy - s[1] * Math.sin(s[0])]);
+  }
+
+  function chamberChart(c) {
+    const W = 680, H = 320, small = c.total <= 100;
+    const dot = small ? 10.3 : 5.6;
+    const pos = seatLayout(c.total, W / 2, H - 22, small);
+    const picks = c.pick || [];
+    const box = el("div", "mv-chart");
+    box.appendChild(el("div", "mv-label", c.title || "Roll call"));
+    const said = el("p", "mv-seat");
+    const describe = (i) => `${c.seats[i][2]} · ${VOTE_WORD[c.seats[i][1]]}`;
+    said.textContent = picks.length ? picks.map(describe).join("; ")
+      : `Tap a seat to see who it is. ${c.yea} for, ${c.nay} against.`;
+    const s = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "mv-svg" });
+    pos.forEach((p, i) => {
+      const seat = c.seats[i];
+      const color = seat ? (PARTY_COLOR[seat[0]] || "#111") : "#dcdcd6";
+      const vote = seat ? seat[1] : "";
+      const picked = picks.indexOf(i) >= 0;
+      const dim = picks.length === 1 && !picked;
+      const circle = svgEl("circle", {
+        cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: (dot * (picked ? 1.9 : 1)).toFixed(1),
+        fill: vote === "y" ? color : vote === "o" ? ABSTAIN : "#fff",
+        stroke: vote === "o" ? ABSTAIN : color, "stroke-width": small ? 3 : 1.5, opacity: dim ? 0.22 : 1,
+      });
+      if (seat) {
+        circle.appendChild(svgEl("title", {}, describe(i)));
+        circle.style.cursor = "pointer";
+        circle.addEventListener("click", () => { said.textContent = describe(i); });
+      }
+      s.appendChild(circle);
+      if (picked) {
+        s.appendChild(svgEl("circle", { cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: (dot * 1.9 + 6).toFixed(1),
+          fill: "none", stroke: "#0b0b0b", "stroke-width": 3 }));
+      }
+    });
+    const t = c.tally || {};
+    const count = (p) => (t[p] ? t[p].y + t[p].n + t[p].o : 0);
+    const words = ["D", "I", "R"].filter(count).map((p) =>
+      `${PARTY_NAME[p]}: ${t[p].y} for, ${t[p].n} against${t[p].o ? `, ${t[p].o} did not vote` : ""}`);
+    s.setAttribute("role", "img");
+    s.setAttribute("aria-label", `${c.title}. ${words.join(". ")}.`);
+    const sides = el("div", "mv-sides");
+    sides.append(el("span", "", ["D", "I"].filter(count).map((p) => `${PARTY_NAME[p]} ${count(p)}`).join(" · ")),
+      el("span", "", count("R") ? `${PARTY_NAME.R} ${count("R")}` : ""));
+    const key = el("div", "mv-key");
+    [["#0b0b0b", "#0b0b0b", "Filled: voted for"], ["#fff", "#0b0b0b", "Outlined: voted against"],
+      [ABSTAIN, ABSTAIN, "Grey: did not vote"], [PARTY_COLOR.D, PARTY_COLOR.D, "Democrat"],
+      [PARTY_COLOR.R, PARTY_COLOR.R, "Republican"]].concat(count("I") ? [[PARTY_COLOR.I, PARTY_COLOR.I, "Independent"]] : [])
+      .forEach((k) => {
+        const item = el("span", "");
+        const sw = el("i", "");
+        sw.style.background = k[0];
+        sw.style.borderColor = k[1];
+        item.append(sw, document.createTextNode(k[2]));
+        key.appendChild(item);
+      });
+    box.append(s, sides, said, key);
+    return box;
+  }
+
+  function rulerChart(c) {
+    const W = 400, H = c.gap ? 168 : 132, L = 26, R = 26, Y = 82;
+    const X = (v) => L + (W - L - R) * (v - c.lo) / (c.hi - c.lo);
+    const s = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "mv-svg", role: "img",
+      "aria-label": c.markers.map((m) => m.label).filter(Boolean).join(". ") });
+    if (c.band) {
+      const a = X(Math.max(c.band[0], c.lo)), b = X(Math.min(c.band[1], c.hi));
+      s.appendChild(svgEl("rect", { x: a.toFixed(1), y: Y - 22, width: Math.max(4, b - a).toFixed(1), height: 44, rx: 6,
+        class: c.band[2] === "match" ? "mv-band-match" : "mv-band-claim" }));
+    }
+    s.appendChild(svgEl("line", { x1: L, x2: W - R, y1: Y, y2: Y, class: "mv-axis-line" }));
+    (c.ticks || []).forEach((t) => {
+      s.appendChild(svgEl("line", { x1: X(t[0]).toFixed(1), x2: X(t[0]).toFixed(1), y1: Y - 6, y2: Y + 6, class: "mv-tick" }));
+      s.appendChild(svgEl("text", { x: X(t[0]).toFixed(1), y: Y + 24, "text-anchor": "middle", class: "mv-ax" }, t[1]));
+    });
+    const xs = c.markers.map((m) => X(m.value));
+    c.markers.forEach((m, i) => {
+      const x = xs[i];
+      // Two markers close together lean their labels apart; near an edge, inward.
+      const near = xs.some((o, j) => j !== i && Math.abs(o - x) < 170);
+      let anchor = "middle";
+      if (near) anchor = xs.some((o, j) => j !== i && o > x) ? "end" : "start";
+      if (x < 100 && anchor !== "end") anchor = "start";
+      if (x > W - 100 && anchor !== "start") anchor = "end";
+      // Still too close to share a line: the claim's label drops to a second row.
+      const tight = near && xs.some((o, j) => j !== i && Math.abs(o - x) < 60) && m.kind !== "official";
+      const top = tight ? Y - 50 : Y - 32;
+      if (m.kind === "line") {
+        s.appendChild(svgEl("line", { x1: x.toFixed(1), x2: x.toFixed(1), y1: Y - 30, y2: Y + 10, class: "mv-dash" }));
+        s.appendChild(svgEl("text", { x: x.toFixed(1), y: Y - 50, "text-anchor": anchor, class: "mv-lab" }, m.label));
+        return;
+      }
+      s.appendChild(svgEl("line", { x1: x.toFixed(1), x2: x.toFixed(1), y1: top + 5, y2: Y - 10, class: "mv-tick" }));
+      s.appendChild(svgEl("circle", { cx: x.toFixed(1), cy: Y, r: 8.5, class: m.kind === "official" ? "mv-dot-official" : "mv-dot-claim" }));
+      s.appendChild(svgEl("text", { x: x.toFixed(1), y: top, "text-anchor": anchor,
+        class: m.kind === "official" ? "mv-lab mv-b" : "mv-lab" }, m.label));
+    });
+    if (c.gap) {
+      const a = X(c.gap.a), b = X(c.gap.b);
+      s.appendChild(svgEl("path", { d: `M${a.toFixed(0)} ${Y + 36} V${Y + 46} H${b.toFixed(0)} V${Y + 36}`, class: "mv-gap" }));
+      const mid = Math.min(Math.max((a + b) / 2, 70), W - 70);
+      s.appendChild(svgEl("text", { x: mid.toFixed(0), y: Y + 66, "text-anchor": "middle", class: "mv-lab mv-gap-t" }, c.gap.label));
+    }
+    const box = el("div", "mv-chart");
+    box.appendChild(el("div", "mv-label", "Claim and record, to scale"));
+    box.appendChild(s);
+    return box;
+  }
+
+  function trendChart(c) {
+    const pts = c.points;
+    const second = c.second && c.second.points && c.second.points.length >= 6 ? c.second.points : null;
+    const newest = pts[pts.length - 1][0];
+    // A label on the newest point sits to its right, so the line never runs through it.
+    const endMark = (c.marks || []).find((m) => m.at === newest);
+    const W = 400, H = 176, L = 8, T = 26, B = 24;
+    const R = endMark ? Math.min(124, 16 + endMark.label.length * 6.3) : 12;
+    const all = pts.map((p) => p[1]).concat(second ? second.map((p) => p[1]) : []);
+    let lo = Math.min(...all), hi = Math.max(...all);
+    if (hi === lo) { hi += 1; lo -= 1; }
+    const padV = (hi - lo) * 0.08;
+    lo -= padV; hi += padV;
+    const index = {};
+    pts.forEach((p, i) => { index[p[0]] = i; });
+    const X = (i) => L + (W - L - R) * i / (pts.length - 1);
+    const Yv = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+    const path = (list) => list.map((p) => `${X(index[p[0]] !== undefined ? index[p[0]] : 0).toFixed(1)},${Yv(p[1]).toFixed(1)}`).join(" ");
+    const vals = pts.map((p) => p[1]);
+    const iLo = vals.indexOf(Math.min(...vals)), iHi = vals.indexOf(Math.max(...vals));
+    const last = pts[pts.length - 1];
+    const facts = `From ${monthLabel(pts[0][0])} to ${monthLabel(last[0])}: low ${unitValue(vals[iLo], c.unit)} (${monthLabel(pts[iLo][0])}), `
+      + `high ${unitValue(vals[iHi], c.unit)} (${monthLabel(pts[iHi][0])}), latest ${unitValue(last[1], c.unit)}`;
+    const s = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "mv-svg", role: "img", "aria-label": `${c.title}. ${facts}.` });
+    s.appendChild(svgEl("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, class: "mv-grid" }));
+    if (c.shade && index[c.shade[0]] !== undefined) {
+      const a = X(index[c.shade[0]]), b = X(index[c.shade[1]] !== undefined ? index[c.shade[1]] : pts.length - 1);
+      s.appendChild(svgEl("rect", { x: a.toFixed(1), y: T, width: Math.max(4, b - a).toFixed(1), height: H - T - B, class: "mv-shade" }));
+    }
+    if (second) s.appendChild(svgEl("polyline", { class: "mv-line mv-line-2", points: path(second.filter((p) => index[p[0]] !== undefined)) }));
+    const from = c.bold_from && index[c.bold_from] !== undefined ? index[c.bold_from] : -1;
+    if (from > 0) {
+      s.appendChild(svgEl("polyline", { class: "mv-line mv-line-before", points: path(pts.slice(0, from + 1)) }));
+      s.appendChild(svgEl("polyline", { class: "mv-line mv-line-heavy", points: path(pts.slice(from)) }));
+    } else {
+      s.appendChild(svgEl("polyline", { class: "mv-line", points: path(pts) }));
+    }
+    (c.marks || []).forEach((m) => {
+      const i = index[m.at];
+      if (i === undefined) return;
+      const x = X(i), y = Yv(pts[i][1]);
+      s.appendChild(svgEl("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: m.kind === "mark" ? 6 : 4.5,
+        class: m.kind === "mark" ? "mv-dot-mark" : "mv-dot-official" }));
+      if (m === endMark) {
+        s.appendChild(svgEl("text", { x: (x + 10).toFixed(1), y: (y + 4).toFixed(1), class: "mv-lab" }, m.label));
+        return;
+      }
+      // The label goes on the side the line is falling away from, and stays inside the drawing.
+      const width = m.label.length * 6.4;
+      const falling = pts[i + 1] ? pts[i + 1][1] < pts[i][1] : true;
+      if (c.shade && (c.marks || []).length === 2) {
+        // The two ends of a shaded span: the start reads under and to the right, the end over and to the left.
+        const first = m === c.marks[0];
+        s.appendChild(svgEl("text", { x: (x + (first ? 8 : -8)).toFixed(1), y: (y + (first ? 20 : -13)).toFixed(1),
+          "text-anchor": first ? "start" : "end", class: "mv-lab" }, m.label));
+        return;
+      }
+      let end = !falling;
+      if (x + 9 + width > W - 4) end = true;
+      if (x - 9 - width < 4) end = false;
+      // Near the top it goes under the point; in the bottom third, under too, clear of the line above it.
+      const below = y < T + 18 || y > T + (H - T - B) * 0.66;
+      s.appendChild(svgEl("text", { x: (x + (end ? -9 : 9)).toFixed(1), y: (y + (below ? 19 : -10)).toFixed(1),
+        "text-anchor": end ? "end" : "start", class: "mv-lab" }, m.label));
+    });
+    s.appendChild(svgEl("text", { x: L, y: H - 6, class: "mv-ax" }, monthLabel(pts[0][0], true)));
+    s.appendChild(svgEl("text", { x: W - R, y: H - 6, "text-anchor": "end", class: "mv-ax" }, monthLabel(last[0], true)));
+    if (c.shade && index[c.shade[0]] !== undefined && !(c.marks || []).length) {
+      const mid = (X(index[c.shade[0]]) + X(index[c.shade[1]] !== undefined ? index[c.shade[1]] : pts.length - 1)) / 2;
+      s.appendChild(svgEl("text", { x: Math.min(Math.max(mid, 30), W - 30).toFixed(1), y: T - 8, "text-anchor": "middle", class: "mv-lab" },
+        c.shade[0].slice(0, 4)));
+    }
+    const box = el("div", "mv-chart");
+    box.appendChild(el("div", "mv-label", c.title || "Over time"));
+    box.appendChild(s);
+    if (c.delta) {
+      const d = el("div", "mv-delta");
+      d.append(el("b", "", c.delta.big), el("span", "", c.delta.small));
+      box.appendChild(d);
+    }
+    if (second) {
+      const key = el("div", "mv-key");
+      [["#0b0b0b", c.first_label || c.title], ["#d81e28", c.second.label]].forEach((k) => {
+        const item = el("span", "");
+        const sw = el("i", "");
+        sw.style.background = k[0];
+        sw.style.borderColor = k[0];
+        item.append(sw, document.createTextNode(k[1]));
+        key.appendChild(item);
+      });
+      box.appendChild(key);
+    }
+    box.appendChild(el("p", "mv-chart-key", `${facts}.${c.source ? ` Source: ${c.source}.` : ""}`));
+    return box;
+  }
+
+  function sparkline(points) {
+    const W = 200, H = 56;
+    const vals = points.map((p) => p[1]);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (hi === lo) { hi += 1; lo -= 1; }
+    const s = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "mv-spark", "aria-hidden": "true" });
+    s.appendChild(svgEl("polyline", { class: "mv-line", points: points.map((p, i) =>
+      `${(6 + 188 * i / (points.length - 1)).toFixed(1)},${(50 - 44 * (p[1] - lo) / (hi - lo)).toFixed(1)}`).join(" ") }));
+    return s;
+  }
+
+  function snapshotChart(c) {
+    const box = el("div", "mv-chart mv-snap");
+    c.tiles.forEach((t) => {
+      const tile = el("div", "mv-snap-t");
+      tile.append(el("span", "", t.label), el("b", "", t.value), el("em", "", t.when));
+      if (t.points && t.points.length >= 6) tile.appendChild(sparkline(t.points));
+      box.appendChild(tile);
+    });
+    return box;
+  }
+
+  function stepsChart(c) {
+    const box = el("div", "mv-chart");
+    box.appendChild(el("div", "mv-label", "The journey"));
+    const list = el("ol", "mv-steps");
+    c.steps.forEach((st, i) => {
+      const li = el("li", st.done ? "mv-step mv-on" : "mv-step");
+      if (i === c.steps.length - 1) li.classList.add("mv-last");
+      li.append(el("b", "", st.label), el("span", "", st.detail));
+      list.appendChild(li);
+    });
+    box.appendChild(list);
+    return box;
+  }
+
+  function labelChart(c) {
+    const box = el("div", "mv-chart mv-labelcard");
+    const head = el("div", "mv-lh");
+    head.append(el("b", "", c.name), el("span", "", c.sub));
+    box.appendChild(head);
+    (c.on || []).forEach((x) => { const p = el("p", "mv-on-label"); p.append(el("i", "", "On the label"), el("span", "", x)); box.appendChild(p); });
+    (c.off || []).forEach((x) => { const p = el("p", "mv-off-label"); p.append(el("i", "", "Not on the label"), el("span", "", x)); box.appendChild(p); });
+    return box;
+  }
+
+  function documentChart(c) {
+    const box = el("div", "mv-chart mv-paper");
+    box.appendChild(el("span", "mv-kicker", c.kicker));
+    box.appendChild(el("b", "", c.title));
+    const p = el("p", "");
+    p.appendChild(el("mark", "", c.marked));
+    box.append(p, el("em", "", c.date));
+    [100, 82, 100, 58].forEach((w) => { const r = el("div", "mv-rule"); r.style.width = `${w}%`; box.appendChild(r); });
+    return box;
+  }
+
+  function nutritionChart(c) {
+    const box = el("div", "mv-chart mv-nf");
+    box.appendChild(el("h4", "", "Nutrition Facts"));
+    box.appendChild(el("p", "", `${c.portion} · USDA FoodData Central`));
+    box.appendChild(el("div", "mv-nf-bar"));
+    const cal = el("div", "mv-nf-cal");
+    const name = c.nutrient ? c.nutrient.charAt(0).toUpperCase() + c.nutrient.slice(1) : "Amount";
+    cal.append(el("span", "", name), el("b", "", String(c.official_shown).replace(/\s*calories$/i, "")));
+    box.append(cal, el("div", "mv-nf-bar mv-thin"));
+    if (c.claim) {
+      const most = Math.max(c.claim, c.official) || 1;
+      [["USDA", c.official, c.official_shown, ""], ["Claim", c.claim, c.claim_shown, " mv-claimbar"]].forEach((r) => {
+        const row = el("div", "mv-cmp");
+        const bar = el("i", `mv-cbar${r[3]}`);
+        bar.style.width = `${Math.max(2, 100 * r[1] / most).toFixed(1)}%`;
+        const track = el("span", "mv-track");
+        track.appendChild(bar);
+        row.append(el("span", "", r[0]), track, el("em", "", r[2]));
+        box.appendChild(row);
+      });
+    }
+    return box;
+  }
+
+  function slopeChart(c) {
+    const W = 400, H = 170;
+    const a = c.points[0], b = c.points[1];
+    const lo = Math.min(a.value, b.value), hi = Math.max(a.value, b.value);
+    const Yv = (v) => (hi === lo ? H / 2 : 42 + (H - 96) * (1 - (v - lo) / (hi - lo)));
+    const s = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "mv-svg", role: "img",
+      "aria-label": `${a.when}: ${a.official}. ${b.when}: ${b.official}.` });
+    s.appendChild(svgEl("line", { x1: 90, y1: Yv(a.value), x2: 310, y2: Yv(b.value), class: "mv-line" }));
+    [[a, 90], [b, 310]].forEach((p) => {
+      const y = Yv(p[0].value);
+      s.appendChild(svgEl("circle", { cx: p[1], cy: y, r: 8.5, class: p[0].ok ? "mv-dot-official" : "mv-dot-wrong" }));
+      s.appendChild(svgEl("text", { x: p[1], y: y - 16, "text-anchor": "middle", class: "mv-lab mv-b" }, p[0].official));
+      s.appendChild(svgEl("text", { x: p[1], y: y + 28, "text-anchor": "middle", class: "mv-ax" },
+        `${p[0].when} \u00b7 claim ${p[0].claim} ${p[0].ok ? "\u2713" : "\u2715"}`));
+    });
+    const box = el("div", "mv-chart");
+    box.appendChild(el("div", "mv-label", "From one number to another"));
+    box.appendChild(s);
+    return box;
+  }
+
+  const CHARTS = { chamber: chamberChart, ruler: rulerChart, trend: trendChart, snapshot: snapshotChart,
+    steps: stepsChart, label: labelChart, document: documentChart, nutrition: nutritionChart, slope: slopeChart };
+
+  /** A chart for the answer, when the API sent one this file knows how to draw. */
+  function chartBox(c) {
+    try {
+      if (c && typeof c === "object" && CHARTS[c.kind]) return CHARTS[c.kind](c);
+    } catch (e) { /* a chart is never worth a broken card */ }
+    return null;
+  }
+
+  /** Buttons that each run a further check: the records the words could mean, or where to go next. */
+  function chipsBox(list, cls, heading, opts) {
+    const items = (list || []).filter((c) => c && c.label && c.query);
+    if (!items.length) return null;
+    const box = el("div", cls);
+    if (heading) box.appendChild(el("div", "mv-label", heading));
+    items.forEach((c) => {
+      if (typeof opts.onChoose !== "function") { box.appendChild(el("p", "mv-choice-t", c.label)); return; }
+      const b = el("button", "mv-choice", c.label);
+      b.type = "button";
+      b.addEventListener("click", () => opts.onChoose(c.query));
+      box.appendChild(b);
+    });
+    return box;
+  }
+
   function displayOf(r) {
     if (r && r.display && r.display.verdict) return r.display;
     const label = (r && (r.verdict_detail || r.verdict)) || "Can't verify";
@@ -353,7 +829,11 @@
 
     const comps = (d.comparisons || []).filter((c) => c.official);
     const alertBody = [];
-    if (comps.length === 1) alertBody.push(relationText(comps[0]));
+    // A figure with nothing claimed against it (a lookup, a trend): the summary is the answer.
+    const charts = (d.charts || []).map(chartBox).filter(Boolean);
+    // A direction or a snapshot: the summary carries the comparison, so it is the answer shown.
+    const told = charts.length > 0 && d.charts[0].kind !== "ruler";
+    if (comps.length === 1) alertBody.push((!told && relationText(comps[0])) || d.summary);
     else if (comps.length > 1) {
       comps.filter((c) => c.relation === "off" || c.relation === "within")
         .forEach((c) => alertBody.push(`${c.label}: ${relationText(c)}`));
@@ -366,8 +846,10 @@
       root.appendChild(rev);
     }
 
+    const pick = chipsBox(d.choices, "mv-choices", "", opts);
+    if (pick) root.appendChild(pick);
     const chips = readingChips(d);
-    if (comps.length === 1) {
+    if (comps.length === 1 && !pick) {
       const c = comps[0];
       const sec = el("div", "mv-sec");
       sec.append(el("div", "mv-label", d.revision ? "Official figure today" : "Official figure"),
@@ -404,6 +886,7 @@
       if (q) root.appendChild(q);
     }
 
+    charts.forEach((c) => root.appendChild(c));
     (d.notes || []).slice(0, 2).forEach((n) => root.appendChild(el("p", "mv-note", n)));
 
     const src = sourceLine(d);
@@ -437,6 +920,8 @@
       if (actions.childNodes.length) foot.appendChild(actions);
       root.appendChild(foot);
     }
+    const onward = chipsBox(d.next, "mv-choices mv-next", "Keep going", opts);
+    if (onward) root.appendChild(onward);
     const fc = factChecks(d);
     if (fc) root.appendChild(fc);
     return root;
@@ -657,7 +1142,7 @@
   // A figure other than a year, a yes/no question or a sentence is a claim to
   // check; a short measure ("unemployment texas 2023") or a what/how question
   // is a figure to find.
-  const VERB = /\b(is|isn['\u2019]t|was|wasn['\u2019]t|are|aren['\u2019]t|were|weren['\u2019]t|has|hasn['\u2019]t|have|had|will|won['\u2019]t|can|can['\u2019]t|cause[sd]?|won|lost|rose|fell|grew|recalled|banned|approved|signed|passed)\b/i;
+  const VERB = /\b(did|didn['\u2019]?t|does|doesn['\u2019]?t|do|don['\u2019]?t|is|isn['\u2019]t|was|wasn['\u2019]t|are|aren['\u2019]t|were|weren['\u2019]t|has|hasn['\u2019]t|have|had|will|won['\u2019]t|can|can['\u2019]t|cause[sd]?|won|lost|rose|fell|grew|recalled|banned|approved|signed|passed)\b/i;
   function intentOf(text) {
     const s = String(text || "").replace(/\s+/g, " ").trim();
     const t = s.replace(/\b(19|20)\d{2}\b/g, " ").replace(/\bq[1-4]\b/gi, " ");

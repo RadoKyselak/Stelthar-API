@@ -1,0 +1,563 @@
+{
+ "queries": 50,
+ "passed": 45,
+ "by_kind": {
+  "verdict": [
+   16,
+   16
+  ],
+  "answered": [
+   8,
+   9
+  ],
+  "figure": [
+   14,
+   17
+  ],
+  "choices": [
+   2,
+   2
+  ],
+  "none": [
+   5,
+   6
+  ]
+ },
+ "seconds": 22.1,
+ "charts": 14,
+ "rows": [
+  {
+   "q": "has the fda approved wegovy",
+   "want": "verdict",
+   "is": "Supported",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. FDA approved Wegovy on June 4, 2021 (NDA215256).",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "did the senate confirm ketanji brown jackson",
+   "want": "answered",
+   "route": "check",
+   "label": "Can't verify",
+   "text": "None of the official data series we check covers this claim.",
+   "choices": 0,
+   "chart": null,
+   "ok": false
+  },
+  {
+   "q": "was obamacare signed into law",
+   "want": "verdict",
+   "is": "Supported",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. H.R. 3590 (111th Congress) was signed into law as Public Law 111-148 on March 23, 2010.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "did the house pass the inflation reduction act",
+   "want": "verdict",
+   "is": "Supported",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. H.R. 5376 (117th Congress) passed the House on November 19, 2021 (220\u2013213).",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "did manchin vote for the inflation reduction act",
+   "want": "verdict",
+   "is": "Supported",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. Sen. Joseph Manchin (D-WV) voted Yea (for) on H.R. 5376 (117th Congress), the Inflation Reduction Act, in the Senate roll call of August 7, 2022 (Bill Passed, 50\u201350 and the Vice President broke the tie).",
+   "choices": 0,
+   "chart": "vote",
+   "ok": true
+  },
+  {
+   "q": "did sen. collins vote against the inflation reduction act?",
+   "want": "verdict",
+   "is": "Supported",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. Sen. Susan Collins (R-ME) voted Nay (against) on H.R. 5376 (117th Congress), the Inflation Reduction Act, in the Senate roll call of August 7, 2022 (Bill Passed, 50\u201350 and the Vice President broke the tie).",
+   "choices": 0,
+   "chart": "vote",
+   "ok": true
+  },
+  {
+   "q": "is it true no republicans voted for the inflation reduction act in the senate",
+   "want": "verdict",
+   "is": "Supported",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. In the Senate roll call of August 7, 2022 on H.R. 5376 (117th Congress), the Inflation Reduction Act, 0 Republicans voted for and 50 against.",
+   "choices": 0,
+   "chart": "vote",
+   "ok": true
+  },
+  {
+   "q": "did the american rescue plan pass",
+   "want": "verdict",
+   "is": "Supported",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. H.R. 1319 (117th Congress) passed on February 27, 2021.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "was the tax cuts and jobs act passed in 2017",
+   "want": "verdict",
+   "is": "Supported",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. H.R. 1 (115th Congress) passed on November 16, 2017.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "did unemployment hit 14.8% in april 2020",
+   "want": "verdict",
+   "is": "Supported",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. Claim says 14.8%. BLS reports 14.8% for April 2020.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "was the unemployment rate 10% in 2023?",
+   "want": "verdict",
+   "is": "Contradicted",
+   "route": "check",
+   "label": "Contradicted",
+   "text": "No. Claim says 10%. BLS reports 3.6% for 2023.",
+   "choices": 0,
+   "chart": "compare",
+   "ok": true
+  },
+  {
+   "q": "is it true inflation was 8% in 2022",
+   "want": "verdict",
+   "is": "Supported",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. Claim says 8%. BLS reports 8.0% for 2022.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "ok so was gdp growth 2.9% in 2023",
+   "want": "verdict",
+   "is": "Supported",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. Claim says 2.9%. BEA reports 2.9% for 2023.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "apparently the deficit was $1.8T in fy2024",
+   "want": "verdict",
+   "is": "Supported",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. Claim says $1.8 trillion. Treasury reports $1.83 trillion for FY2024 full fiscal year.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "they say california has 39 million people",
+   "want": "verdict",
+   "is": "Supported",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. Claim says 39 million. Census reports 39.36 million for 2025 ACS 1-year estimate.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "was median household income 80,610 in 2023",
+   "want": "verdict",
+   "is": "Supported",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. Claim says $80,610. Census reports $80,610 for 2023.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "did mortgage rates go above 7% in october 2023",
+   "want": "verdict",
+   "is": "Supported",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. Claim says more than 7%. Freddie Mac reports 7.62% for October 2023.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "does an apple have 95 calories",
+   "want": "answered",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. USDA FoodData Central (\u201cApples, raw, golden delicious, with skin\u201d): one medium apple (169 g) has 96 calories.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "is there 6 grams of protein in an egg",
+   "want": "answered",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. USDA FoodData Central (\u201cEgg, whole, raw, fresh\u201d): one large egg (50 g) has 6.3 g of protein.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "did obama create 11 million jobs",
+   "want": "answered",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. Nonfarm payrolls rose by 11.55 million from January 2009 to January 2017, over Obama's term. The claim says 11.00 million added.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "are prices going up",
+   "want": "answered",
+   "route": "check",
+   "label": "Supported",
+   "text": "Yes. Consumer prices rose 3.7% over the 12 months to September 2026 (3.0% a year earlier).",
+   "choices": 0,
+   "chart": "trend",
+   "ok": true
+  },
+  {
+   "q": "is the unemployment rate rising",
+   "want": "answered",
+   "route": "check",
+   "label": "Contradicted",
+   "text": "No. Unemployment rate was 4.1% in October 2026: down from 4.4% a year earlier and unchanged from 4.1% three months earlier.",
+   "choices": 0,
+   "chart": "trend",
+   "ok": true
+  },
+  {
+   "q": "has inflation come down",
+   "want": "answered",
+   "route": "check",
+   "label": "Contradicted",
+   "text": "No. CPI-U inflation rate was 3.7% in September 2026: up from 3.0% a year earlier and up from 3.5% three months earlier.",
+   "choices": 0,
+   "chart": "trend",
+   "ok": true
+  },
+  {
+   "q": "are mortgage rates falling",
+   "want": "answered",
+   "route": "check",
+   "label": "Contradicted",
+   "text": "No. 30-year fixed-rate mortgage average was 7.2% in November 2026: up from 6.2% a year earlier and up from 6.7% three months earlier.",
+   "choices": 0,
+   "chart": "trend",
+   "ok": true
+  },
+  {
+   "q": "is electricity getting more expensive",
+   "want": "answered",
+   "route": "check",
+   "label": "Official figure",
+   "text": "Average price of electricity (per kWh) was $0.19 in October 2026: up from $0.19 a year earlier and down from $0.20 three months earlier. Over the past 10 years it has ranged from $0.13 (November 2016) to $0.20 (June 2026).",
+   "choices": 0,
+   "chart": "trend",
+   "ok": true
+  },
+  {
+   "q": "is gas expensive right now",
+   "want": "figure",
+   "has": "a year earlier",
+   "route": "check",
+   "label": "Official figure",
+   "text": "Average price of regular unleaded gasoline (per gallon) was $4.45 in October 2026: up from $3.24 a year earlier and up from $4.09 three months earlier. Over the past 10 years it has ranged from $1.88 (April 2020) to $5.06 (June 2022).",
+   "choices": 0,
+   "chart": "trend",
+   "ok": true
+  },
+  {
+   "q": "is the national debt out of control",
+   "want": "figure",
+   "has": "debt",
+   "route": "check",
+   "label": "Official figure",
+   "text": "Total public debt outstanding was $40.82 trillion (as of 2026-11-27 (daily figure, as of 2026-11-27)).",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "how high is inflation",
+   "want": "figure",
+   "has": "inflation",
+   "route": "find",
+   "label": "Can't verify",
+   "text": "CPI-U inflation rate is only wired up as a total: the claim is about one category of prices (\u201cis inflation\u201d), not overall consumer inflation. ",
+   "choices": 0,
+   "chart": null,
+   "ok": false
+  },
+  {
+   "q": "whats unemployment at",
+   "want": "figure",
+   "has": "nemployment",
+   "route": "find",
+   "label": "Official figure",
+   "text": "Unemployment rate: 4.1% \u2014 October 2026 (latest monthly observation) ",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "current inflation rate",
+   "want": "figure",
+   "has": "inflation",
+   "route": "find",
+   "label": "Official figure",
+   "text": "CPI-U inflation rate: 3.7% \u2014 September 2026 (12-month change from September 2025, not seasonally adjusted) ",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "how much are eggs",
+   "want": "figure",
+   "has": "eggs",
+   "route": "find",
+   "label": "Can't verify",
+   "text": "No official series matches \u201chow much are eggs\u201d. ",
+   "choices": 0,
+   "chart": null,
+   "ok": false
+  },
+  {
+   "q": "what's the price of gas",
+   "want": "figure",
+   "has": "gasoline",
+   "route": "find",
+   "label": "Official figure",
+   "text": "Average price of regular unleaded gasoline (per gallon): $4.454 \u2014 October 2026 (latest monthly observation) ",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "federal minimum wage",
+   "want": "figure",
+   "has": "7.25",
+   "route": "find",
+   "label": "Official figure",
+   "text": "Federal minimum hourly wage: $7.25 \u2014 as of 2026-11-01 (latest observation) ",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "us population",
+   "want": "figure",
+   "has": "opulation",
+   "route": "find",
+   "label": "Official figure",
+   "text": "Total population: 341.78 million \u2014 2025 (ACS 1-year estimate) ",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "poverty rate in mississippi",
+   "want": "figure",
+   "has": "ississippi",
+   "route": "find",
+   "label": "Official figure",
+   "text": "Poverty rate in Mississippi: 18.0% \u2014 2025 (ACS 1-year estimate) ",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "unemployment in FL 2023",
+   "want": "figure",
+   "has": "Florida",
+   "route": "find",
+   "label": "Official figure",
+   "text": "Unemployment rate in Florida: 2.9% \u2014 2023 (BLS published annual average) ",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "califronia unemployment rate",
+   "want": "figure",
+   "has": "California",
+   "route": "find",
+   "label": "Official figure",
+   "text": "Unemployment rate in California: 5.0% \u2014 October 2026 (latest monthly observation) Showing \u201ccalifornia\u201d for \u201ccalifronia\u201d.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "how many calories are in an avocado",
+   "want": "figure",
+   "has": "calories",
+   "route": "find",
+   "label": "Official record",
+   "text": "USDA FoodData Central (\u201cAvocados, raw, all commercial varieties\u201d): one avocado (201 g) has 322 calories.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "how much sugar is in a can of coke",
+   "want": "figure",
+   "has": "sugar",
+   "route": "find",
+   "label": "Can't verify",
+   "text": "No official series matches \u201chow much sugar is in a can of coke\u201d. ",
+   "choices": 0,
+   "chart": null,
+   "ok": false
+  },
+  {
+   "q": "how did the house vote on the chips act",
+   "want": "figure",
+   "has": "roll call",
+   "route": "find",
+   "label": "Official record",
+   "text": "In the House roll call of July 28, 2022 on H.R. 4346 (117th Congress), the CHIPS and Science Act: Passed, 243\u2013187. Democrats 219 for and 0 against (1 not voting); Republicans 24 for and 187 against.",
+   "choices": 0,
+   "chart": "vote",
+   "ok": true
+  },
+  {
+   "q": "who voted for the american rescue plan",
+   "want": "figure",
+   "has": "roll call",
+   "route": "find",
+   "label": "Official record",
+   "text": "In the Senate roll call of March 6, 2021 on H.R. 1319 (117th Congress), the American Rescue Plan Act: Bill Passed, 50\u201349. Democrats 48 for and 0 against; Republicans 0 for and 49 against (1 not voting); independents 2 for and 0 against. In the House roll call of March 10, 2021 on H.R. 1319 (117th Congress), the American Rescue Plan Act: Passed, 220\u2013211. Democrats 220 for and 1 against; Republicans 0 for and 210 against (1 not voting).",
+   "choices": 0,
+   "chart": "vote",
+   "ok": true
+  },
+  {
+   "q": "how did ohio senators vote on the infrastructure bill",
+   "want": "figure",
+   "has": "OH",
+   "route": "find",
+   "label": "Official record",
+   "text": "In the Senate roll call of August 10, 2021 on H.R. 3684 (117th Congress), the Infrastructure Investment and Jobs Act: Bill Passed, 69\u201330. Democrats 48 for and 0 against; Republicans 19 for and 30 against (1 not voting); independents 2 for and 0 against. Sen. Sherrod Brown (D-OH) voted for; Sen. Rob Portman (R-OH) voted for.",
+   "choices": 0,
+   "chart": "vote",
+   "ok": true
+  },
+  {
+   "q": "what did the senate vote on yesterday",
+   "want": "choices",
+   "route": "find",
+   "label": "Which one?",
+   "text": "The Senate's list shows no recorded vote on November 29, 2026 so far. Its most recent were on November 30, 2026. The Senate held 1 recorded vote on November 30, 2026: On the Nomination PN1272-13 (confirmed, 59\u201336).",
+   "choices": 1,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "did the senate pass anything today",
+   "want": "choices",
+   "route": "check",
+   "label": "Which one?",
+   "text": "The Senate held 1 recorded vote on November 30, 2026: On the Nomination PN1272-13 (confirmed, 59\u201336).",
+   "choices": 1,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "is trump a good president",
+   "want": "none",
+   "route": "check",
+   "label": "Can't verify",
+   "text": "None of the official data series we check covers this claim.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "will the fed cut rates next month",
+   "want": "none",
+   "route": "check",
+   "label": "Official figure",
+   "text": "Federal funds target rate was 4.0% in November 2026: unchanged from 4.0% a year earlier and up from 3.8% three months earlier. Over the past 10 years it has ranged from 0.2% (March 2020) to 5.5% (July 2023).",
+   "choices": 0,
+   "chart": "trend",
+   "ok": false
+  },
+  {
+   "q": "is bitcoin going up",
+   "want": "none",
+   "route": "check",
+   "label": "Can't verify",
+   "text": "None of the official data series we check covers this claim.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "who is the best senator",
+   "want": "none",
+   "route": "find",
+   "label": "Can't verify",
+   "text": "No official series matches \u201cwho is the best senator\u201d. ",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "is climate change real",
+   "want": "none",
+   "route": "check",
+   "label": "Can't verify",
+   "text": "None of the official data series we check covers this claim.",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  },
+  {
+   "q": "thanks!",
+   "want": "none",
+   "route": "find",
+   "label": "Can't verify",
+   "text": "No official series matches \u201cthanks!\u201d. ",
+   "choices": 0,
+   "chart": null,
+   "ok": true
+  }
+ ]
+}

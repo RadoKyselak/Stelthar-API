@@ -1,0 +1,101 @@
+# How people actually type. "want": verdict (with "is": the verdict it must be, when the fact is fixed),
+# answered (any verdict: the answer moves with the data), figure (the official figure or record, no verdict),
+# choices (a list to pick from), none (it must decline rather than guess). "has": text the answer must contain.
+{"q": "did the fda ban red dye", "want": "verdict", "is": "Supported"}
+{"q": "did the FDA ban red dye 3?", "want": "verdict", "is": "Supported"}
+{"q": "is ozempic fda approved", "want": "verdict", "is": "Supported"}
+{"q": "is ozempic approved for weight loss", "want": "verdict", "is": "Contradicted"}
+{"q": "did congress pass the chips act", "want": "verdict", "is": "Supported"}
+{"q": "was the chips act signed", "want": "verdict", "is": "Supported"}
+{"q": "did the chips act become law", "want": "verdict", "is": "Supported"}
+{"q": "did the senate pass the inflation reduction act", "want": "verdict", "is": "Supported"}
+{"q": "did every republican senator vote against the inflation reduction act", "want": "verdict", "is": "Supported"}
+{"q": "did most republican senators vote for the inflation reduction act?", "want": "verdict", "is": "Contradicted"}
+{"q": "did the one big beautiful bill act pass the senate", "want": "verdict", "is": "Supported"}
+{"q": "did biden create 15 million jobs", "want": "verdict", "is": "Supported"}
+{"q": "did biden create 30 million jobs", "want": "verdict", "is": "Contradicted"}
+{"q": "is it true that obama added 11 million jobs", "want": "answered"}
+{"q": "did trump sign an executive order withdrawing the united states from the world health organization", "want": "verdict", "is": "Supported"}
+{"q": "does a big mac have 1000 calories", "want": "verdict", "is": "Contradicted"}
+{"q": "is a big mac 1,000 calories?", "want": "verdict", "is": "Contradicted"}
+{"q": "does a banana have 105 calories", "want": "verdict", "is": "Supported"}
+{"q": "is the national debt 36 trillion", "want": "verdict", "is": "Contradicted"}
+{"q": "is the national debt over 30 trillion", "want": "verdict", "is": "Supported"}
+{"q": "wait is the national debt really over $35T??", "want": "verdict", "is": "Supported"}
+{"q": "was unemployment 3.6% in 2023", "want": "verdict", "is": "Supported"}
+{"q": "was unemployment in texas 9% in 2023", "want": "verdict", "is": "Contradicted"}
+{"q": "was inflation 9.1% in june 2022", "want": "verdict", "is": "Supported"}
+{"q": "did inflation hit 9.1% in jun 2022 lol", "want": "verdict", "is": "Supported"}
+{"q": "did eggs cost $4.82 in january 2023", "want": "verdict", "is": "Supported"}
+{"q": "was the federal deficit $1.8 trillion in 2024", "want": "verdict", "is": "Supported"}
+{"q": "i heard the deficit was 5 trillion in 2024", "want": "verdict", "is": "Contradicted"}
+{"q": "true or false: the unemployment rate in TX was 4% in 2023", "want": "verdict", "is": "Supported"}
+{"q": "fact check: mortgage rates hit 7.8% in october 2023", "want": "verdict", "is": "Supported"}
+{"q": "someone said gas was $5 a gallon in june 2022", "want": "verdict", "is": "Supported"}
+{"q": "is it true the us population is 340 million", "want": "verdict", "is": "Supported"}
+{"q": "inflaton was 9.1% in june 2022", "want": "verdict", "is": "Supported"}
+{"q": "unemploymnt was 3.6% in 2023", "want": "verdict", "is": "Supported"}
+{"q": "The unemployment rate wasn't 3.6% in 2023", "want": "verdict", "is": "Contradicted"}
+{"q": "is inflation going down", "want": "answered"}
+{"q": "is inflation going up rn", "want": "answered"}
+{"q": "is unemployment going up", "want": "answered"}
+{"q": "is rent going up", "want": "answered"}
+{"q": "are grocery prices going down", "want": "answered"}
+{"q": "are gas prices going up", "want": "answered"}
+{"q": "are egg prices coming down", "want": "answered"}
+{"q": "are wages keeping up with inflation", "want": "answered"}
+{"q": "have wages kept up with inflation since 2021", "want": "answered"}
+{"q": "are egg prices up 50% since last year", "want": "answered"}
+{"q": "is unemployment high rn", "want": "figure", "has": "a year earlier"}
+{"q": "are egg prices still crazy", "want": "figure", "has": "a year earlier"}
+{"q": "is inflation bad right now", "want": "figure", "has": "a year earlier"}
+{"q": "are mortgage rates high", "want": "figure", "has": "a year earlier"}
+{"q": "is the economy good", "want": "figure", "has": "unemployment"}
+{"q": "how is the economy doing", "want": "figure", "has": "unemployment"}
+{"q": "unemployment", "want": "figure", "has": "nemployment rate"}
+{"q": "unemployment rate in Ohio", "want": "figure", "has": "Ohio"}
+{"q": "whats the deficit", "want": "figure", "has": "deficit"}
+{"q": "how much is the national debt", "want": "figure", "has": "debt"}
+{"q": "how bad is the debt", "want": "figure", "has": "debt"}
+{"q": "national debt", "want": "figure", "has": "debt"}
+{"q": "what is the minimum wage", "want": "figure", "has": "7.25"}
+{"q": "mortgage rates now", "want": "figure", "has": "mortgage"}
+{"q": "price of eggs", "want": "figure", "has": "eggs"}
+{"q": "gas prices", "want": "figure", "has": "gasoline"}
+{"q": "gas prices trump vs biden", "want": "figure", "has": "gasoline"}
+{"q": "inflaton rate 2023", "want": "figure", "has": "4.1%"}
+{"q": "unemploymnt texas", "want": "figure", "has": "nemployment"}
+{"q": "morgage rates", "want": "figure", "has": "mortgage"}
+{"q": "inflation rate june 2022", "want": "figure", "has": "9.1%"}
+{"q": "unemployment rate jun 2022", "want": "figure", "has": "3.6%"}
+{"q": "median household income texas", "want": "figure", "has": "income"}
+{"q": "population of california", "want": "figure", "has": "opulation"}
+{"q": "what % of americans are in poverty", "want": "figure", "has": "overty"}
+{"q": "what is the unemployment rate in michigan", "want": "figure", "has": "nemployment"}
+{"q": "gdp 2023", "want": "figure", "has": "trillion"}
+{"q": "federal deficit 2024", "want": "figure", "has": "1.83"}
+{"q": "how many calories in a big mac", "want": "figure", "has": "535"}
+{"q": "how many calories does a banana have", "want": "figure", "has": "105"}
+{"q": "how much protein in an egg", "want": "figure", "has": "protein"}
+{"q": "who voted against the infrastructure bill", "want": "figure", "has": "roll call"}
+{"q": "how did the senate vote on the inflation reduction act", "want": "figure", "has": "roll call"}
+{"q": "how did texas senators vote on the inflation reduction act", "want": "figure", "has": "TX"}
+{"q": "how did my senator vote on the big beautiful bill", "want": "figure", "has": "roll call"}
+{"q": "senate vote on the chips act", "want": "figure", "has": "roll call"}
+{"q": "did senate vote y/n on the bill today", "want": "choices"}
+{"q": "did the senate pass the bill", "want": "choices"}
+{"q": "what did the senate vote on today", "want": "choices"}
+{"q": "did the senate vote on anything yesterday", "want": "choices"}
+{"q": "did trump lower gas prices", "want": "figure", "has": "gasoline"}
+{"q": "hello", "want": "none"}
+{"q": "lol", "want": "none"}
+{"q": "taxes are bad", "want": "none"}
+{"q": "is biden a good president", "want": "none"}
+{"q": "who will win the next election", "want": "none"}
+{"q": "is the stock market going to crash", "want": "none"}
+{"q": "did the house pass the budget", "want": "none"}
+{"q": "how much does the us spend on ukraine", "want": "none"}
+{"q": "is student debt 1.7 trillion", "want": "none"}
+{"q": "is crime up", "want": "none"}
+{"q": "should i buy a house", "want": "none"}
+{"q": "what is the meaning of life", "want": "none"}

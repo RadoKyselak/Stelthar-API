@@ -97,7 +97,7 @@ _ACTS: Tuple[Tuple[str, int, int, str, str], ...] = (
     (r"\bCARES Act\b|\bCoronavirus Aid, Relief, and Economic Security Act\b", 0, 116, "hr 748",
      "Coronavirus Aid, Relief, and Economic Security Act"),
     (r"\bAmerican Rescue Plan(?: Act)?\b", re.I, 117, "hr 1319", "American Rescue Plan Act"),
-    (r"\bInfrastructure Investment and Jobs Act\b|\bbipartisan infrastructure (?:law|bill)\b", re.I, 117,
+    (r"\bInfrastructure Investment and Jobs Act\b|\bbipartisan infrastructure (?:law|bill|deal)\b|\b[Tt]he infrastructure (?:law|bill)\b", re.I, 117,
      "hr 3684", "Infrastructure Investment and Jobs Act"),
     (r"\bInflation Reduction Act\b", re.I, 117, "hr 5376", "Inflation Reduction Act"),
     (r"\bCHIPS(?: and Science)? Act\b", 0, 117, "hr 4346", "CHIPS and Science Act"),
@@ -516,10 +516,10 @@ def _federal_record(ref: Ref, bill: dict, acts: List[dict], cospons: Callable) -
             add("passed_upper", a, _tally_in(t))
         elif code in ("9000", "18000") or t.startswith("Failed of passage/not agreed to in"):
             add("failed", a, _tally_in(t))
-        elif typ == "ResolvingDifferences" and re.search(r"\bAgreed to\b|\bagreed to\b", t):
-            if re.search(r"\bthe House agree\b|\bHouse agreed\b", t):
+        elif typ == "ResolvingDifferences" and re.search(r"\bAgreed to\b|\bagreed to\b|\bconcurred\b", t):
+            if re.search(r"\bthe House agree\b|\bHouse agreed\b|\bHouse concurred\b", t):
                 add("passed_lower", a, _tally_in(t))
-            elif re.search(r"\bthe Senate agree\b|\bSenate agreed\b", t):
+            elif re.search(r"\bthe Senate agree\b|\bSenate agreed\b|\bSenate concurred\b", t):
                 add("passed_upper", a, _tally_in(t))
         if t.startswith("Signed by President"):
             add("signed", a)
@@ -764,8 +764,15 @@ async def judge(r: Read, rec: Record) -> Optional[Tuple[bool, List[str], Optiona
     def when(*what) -> Optional[Event]:
         """The event the claim's date points at, else the first."""
         hits = [e for e in rec.events if e.what in what]
-        return next((e for e in sorted(hits, key=lambda e: e.day or date.max) if _same_when(r, e.day)),
-                    None) or rec.first(*what)
+        dated_ = next((e for e in sorted(hits, key=lambda e: e.day or date.max) if _same_when(r, e.day)), None)
+        if dated_ is not None:
+            return dated_
+        # A bill often passes more than once (an early version, then the one
+        # that became law). With no date named, the claim means the last.
+        if any(w.startswith("passed") for w in what):
+            lasts = [rec.last(w) for w in what if rec.last(w) is not None]
+            return max(lasts, key=lambda e: e.day or date.min) if lasts else None
+        return rec.first(*what)
 
     def status_now() -> str:
         if rec.over:
@@ -938,6 +945,34 @@ def _official(rec: Record) -> str:
     return f"Latest action {show_date(d)}: {t[:140]}" if t else "Pending"
 
 
+def journey(rec: Record):
+    """The stops a bill made, in order, for a client to draw: introduced, each
+    passage (the final one per chamber), signed, law. A bill that stopped
+    short ends on where it stands."""
+    from services import charts
+    stops = []
+    intro = rec.first("introduced")
+    if intro:
+        stops.append(("Introduced", show_date(intro.day), True))
+    passes = [e for e in (rec.last("passed_lower"), rec.last("passed_upper")) if e is not None]
+    for e in sorted(passes, key=lambda e: e.day or date.min):
+        where = rec.lower if e.what == "passed_lower" else "Senate"
+        tally = f" \u00b7 {e.tally[0]}\u2013{e.tally[1]}" if e.tally else ""
+        stops.append((f"Passed the {where}", f"{show_date(e.day)}{tally}", True))
+    veto, signed, law = rec.last("veto"), rec.first("signed"), rec.first("law")
+    if veto and not rec.law:
+        stops.append((f"Vetoed by {rec.executive}", show_date(veto.day), True))
+    if signed:
+        stops.append(("Signed", show_date(signed.day), True))
+    if rec.law:
+        stops.append((rec.law_name or "Became law", "in force" if not law else show_date(law.day), True))
+    elif rec.over:
+        stops.append(("Did not become law", str(rec.ended), False))
+    else:
+        stops.append(("Not law yet", "still pending", False))
+    return charts.steps(stops)
+
+
 def _rows(rec: Record, cited: Optional[Event]):
     labels = {"introduced": "Introduced", "passed_lower": f"Passed {rec.lower}", "passed_upper": "Passed Senate",
               "failed": "Failed", "signed": f"Signed by {rec.executive}", "law": "Became law",
@@ -987,6 +1022,7 @@ async def check(text: str, parsed=None) -> Optional[Verdict]:
                   basis="Congress.gov bill record" if rec.federal else "state legislature bill record",
                   rows=_rows(rec, cited),
                   note=" ".join([ONLY_RECORD] + rec.notes))
+        dp.extra["chart"] = journey(rec)
         return verdict(SUPPORTED if good else CONTRADICTED, " ".join(lines[:3]), [dp],
                        caveats=caveats + [ONLY_RECORD] + rec.notes)
     except SourceUnavailable as e:

@@ -94,6 +94,35 @@ def _clip(s: Any, n: int) -> str:
     return s if len(s) <= n else s[: n - 1].rstrip() + "…"
 
 
+_ABOUT_WORDS = re.compile(r"\b(?:sa(?:id|ys?)|quot(?:e|ed|es)|tweet(?:ed|s)?|post(?:ed|s)?|wrote|video|photo|image|"
+                          r"meme|clip|footage|screenshot)\b|[\"\u201c\u201d]", re.I)
+_NEGATION = re.compile(r"\b(?:not|no|never|none|nobody|without)\b|n['\u2019]t\b", re.I)
+
+
+def settles(claim: str, found: List[Dict[str, str]]) -> Optional[Dict[str, str]]:
+    """A published fact-check of this very claim, with a rating that maps to
+    a verdict, or None. Strict on purpose: nearly the same words, the same
+    polarity ("did" against "did not"), a rating this can read. A review of
+    a related claim is shown beside the answer; it never gives it."""
+    mine = _words(claim)
+    if len(mine) < 3:
+        return None
+    for item in found:
+        theirs = _words(item.get("claim") or "")
+        if len(theirs) < 3:
+            continue
+        both = mine | theirs
+        if len(mine & theirs) / len(both) < 0.6:
+            continue
+        if len(_NEGATION.findall(claim)) % 2 != len(_NEGATION.findall(item.get("claim") or "")) % 2:
+            continue
+        verdict = stance(item.get("rating") or "")
+        if verdict is None:
+            continue
+        return {**item, "stance": verdict}
+    return None
+
+
 def pick(claim: str, found: List[Dict[str, Any]]) -> List[Dict[str, str]]:
     """The few reviews whose claim is worded most like this one."""
     mine = _words(claim)
@@ -106,6 +135,15 @@ def pick(claim: str, found: List[Dict[str, Any]]) -> List[Dict[str, str]]:
         shared = mine & theirs
         overlap = len(shared) / max(1, min(len(mine), len(theirs)))
         if len(shared) < 2 or overlap < 0.34:
+            continue
+        # A review that shares a name and little else is about something
+        # else: "Did Reagan say 'keep voting Democrat'" is no check of
+        # whether Reagan was a Democrat. Most of the review's own words must
+        # be in the claim, and a check of what someone said or posted is
+        # only for a claim about what was said.
+        if len(theirs) >= 4 and len(shared) / len(theirs) < 0.4:
+            continue
+        if _ABOUT_WORDS.search(c.get("text", "")) and not _ABOUT_WORDS.search(claim):
             continue
         same = my_numbers & theirs
         figures = {n for n in same if not _YEAR_RE.fullmatch(n)}

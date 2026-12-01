@@ -234,7 +234,10 @@ _SUPERLATIVE_RE = re.compile(
     r"\d{1,3}[- ]year\s+(?:low|high|record|peak))\b",
     re.IGNORECASE,
 )
-_SPAN_RE = re.compile(r"\b\d{1,3}-(?:year|month|week|day)\b", re.IGNORECASE)
+_SPAN_RE = re.compile(r"\b\d{1,3}-(?:year|month|week|day)\b"
+                      # "30 year mortgage", "30 yr fixed": the loan's term, written without the hyphen
+                      r"|\b\d{1,2}[- ]?(?:year|yr)\b(?=\s+(?:fixed|mortgages?|treasur\w+|bonds?|notes?|loans?))",
+                      re.IGNORECASE)
 
 _AGE_BOUND_RE = re.compile(
     r"\b\d{1,2}\s*(?:to|-|through)\s*\d{1,2}[- ]?(?:year[- ]olds?|years?(?:\s+old)?)\b"
@@ -505,7 +508,11 @@ def structured_blocker(text: str, spec: Optional[MetricSpec], quarter: Optional[
         return ("the claim compares with an earlier date; the period its figure is for is not stated")
     if spec.bls_kind == "cpi_yoy" and _ONE_MONTH_CHANGE_RE.search(text):
         return "the claim is about the change over one month; the series is the change over 12 months"
-    if _NOT_A_PUBLISHED_FIGURE_RE.search(text):
+    aimed = _NOT_A_PUBLISHED_FIGURE_RE.search(text)
+    if aimed and spec.metric.startswith("fed_funds") and aimed.group(0).lower().startswith("target") \
+            and len(_NOT_A_PUBLISHED_FIGURE_RE.findall(text)) == 1:
+        aimed = None        # the Fed's target is the published figure
+    if aimed:
         return "the claim is about a target, a forecast or an expectation, not a published figure"
     if _HYPOTHETICAL_RE.search(text):
         return "the claim is about what would happen or is proposed, not a published figure"
@@ -562,6 +569,10 @@ def structured_blocker(text: str, spec: Optional[MetricSpec], quarter: Optional[
                _UNIVERSE_OK.get(spec.metric), _UNIVERSE_OK.get(spec.parent or "")):
         if rx:
             allowed.extend(mm.span() for mm in rx.finditer(text))
+    # The measure's own name may be a group: "college graduates" is the
+    # bachelor's-degree rate, not a subgroup of it.
+    for phrase in spec.phrases:
+        allowed.extend(mm.span() for mm in re.finditer(re.escape(phrase), text, re.IGNORECASE))
     for m in _SUBGROUP_RE.finditer(text):
         covered = any(m.start() < e and s0 < m.end() for s0, e in allowed)
         if not covered:
@@ -581,6 +592,10 @@ def structured_blocker(text: str, spec: Optional[MetricSpec], quarter: Optional[
             return "the claim is about wages, not consumer prices"
         for m in _CATEGORY_INFLATION_RE.finditer(text):
             word = m.group(1) or m.group(2) or ""
+            if word.lower() in ("is", "was", "are", "has", "does", "did", "how", "high", "much", "what", "whats",
+                                "current", "the", "that", "this", "when", "if", "and", "but", "so", "still",
+                                "today", "now", "bad", "why", "where", "our", "us", "u.s"):
+                continue  # "how high is inflation": a question's words, not a kind of price
             if resolve_geography(word) is not None:
                 continue  # "Texas inflation": a place, which the geography check handles
             if m.group(2) and word[:1].isupper() and resolve_geography(text) is not None:
@@ -864,9 +879,29 @@ def _figure_at(raw: str, claimed: Optional[Quantity]) -> int:
     return len(raw)
 
 
+_FULL_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
+                "October", "November", "December")
+_SHORT_MONTH_RE = re.compile(
+    r"\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\b\.?,?\s+(?:of\s+)?((?:19|20)\d{2})\b", re.IGNORECASE)
+_LONG_MONTH_RE = re.compile(
+    r"\b(January|February|March|April|June|July|August|September|October|November|December|(?-i:May))"
+    r"(?:,\s*|\s+of\s+)((?:19|20)\d{2})\b", re.IGNORECASE)
+_SLASH_MONTH_RE = re.compile(r"(?<![\d/.$])(0?[1-9]|1[0-2])/((?:19|20)\d{2})\b(?!/)")
+
+
+def plain_dates(text: str) -> str:
+    """A month and year however written, as "June 2022": "Jun. 2022",
+    "June of 2022", "June, 2022", "6/2022"."""
+    def short(m):
+        return f"{next(f for f in _FULL_MONTHS if f.lower().startswith(m.group(1)[:3].lower()))} {m.group(2)}"
+    t = _SHORT_MONTH_RE.sub(short, text or "")
+    t = _LONG_MONTH_RE.sub(lambda m: f"{m.group(1).capitalize()} {m.group(2)}", t)
+    return _SLASH_MONTH_RE.sub(lambda m: f"{_FULL_MONTHS[int(m.group(1)) - 1]} {m.group(2)}", t)
+
+
 def parse_claim(text: str) -> ParsedClaim:
     """Parse a claim into a lookup request. Never raises."""
-    raw = (text or "").strip()
+    raw = plain_dates((text or "").strip())
     if not raw:
         return ParsedClaim(text="", metric=None, year=None, all_years=[],
                            unparsed_reason="empty claim")
@@ -1038,7 +1073,12 @@ def parse_claim(text: str) -> ParsedClaim:
         excluded = Quantity(magnitude=excluded.magnitude, family=claimed.family, approximate=excluded.approximate,
                             raw=excluded.raw, precision=excluded.precision)
     figure_at = _figure_at(raw, claimed)
-    negated = claimed is not None and logic.denied(raw, figure_at)
+    # "didn't have health insurance" names the measure; it denies nothing.
+    said = raw
+    if spec is not None:
+        for phrase in sorted(spec.phrases, key=len, reverse=True):
+            said = re.sub(re.escape(phrase), lambda m: "\u00b7" * len(m.group(0)), said, flags=re.IGNORECASE)
+    negated = claimed is not None and logic.denied(said, figure_at)
     logic_blocker = ""
     if negated:
         if comparator == "between" or excluded is not None:
@@ -1047,6 +1087,9 @@ def parse_claim(text: str) -> ParsedClaim:
     if claimed is not None and logic.every_point(raw, figure_at):
         logic_blocker = "the claim is about every point in the period (never, always); one figure for it cannot settle that"
 
+    if (spec is not None and claimed is None and year is None and month is None and quarter is None
+            and not has_unresolved):
+        present = True          # "unemployment rate in Ohio": the newest figure, as "is" would mean
     return ParsedClaim(
         text=raw,
         present=present,

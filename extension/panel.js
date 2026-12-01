@@ -91,6 +91,7 @@ document.addEventListener("DOMContentLoaded", () => {
         // "Search further": the full check for one claim of a passage.
         onDeeper: (claim) => ask({ type: "deeper", claim }),
         onEdit: () => { q.focus(); q.select(); },
+        onChoose: (s) => run(s, true),
       });
       const wrap = document.createElement("div");
       if (cut) {
@@ -120,7 +121,10 @@ document.addEventListener("DOMContentLoaded", () => {
         show(View.error((reply && reply.error) || "The lookup didn't work. Try again in a moment.", retry));
         return;
       }
-      show(View.renderLookup(reply.result, { onSuggest: (s) => run(s, true) }));
+      // Answered by a full check (a question about a record, a trend): draw that card.
+      show(reply.result && reply.result.check
+        ? View.render(reply.result.check, { onChoose: (s) => run(s, true), onEdit: () => { q.focus(); q.select(); } })
+        : View.renderLookup(reply.result, { onSuggest: (s) => run(s, true) }));
     } catch (e) {
       if (mine === ticket) show(View.error("The extension didn't respond. Close the panel and try again.", retry));
     }

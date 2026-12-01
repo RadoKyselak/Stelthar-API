@@ -250,6 +250,9 @@ def _shared_period(sentence: str) -> str:
     return f"in {years[0]}"
 
 
+# "that month", "the same year": the period the sentence before named.
+_BACK_REF = re.compile(r"\b(?:in\s+)?(?:that|the same|that same)\s+(?:month|year|quarter)\b|\bat the time\b|\bby then\b",
+                       re.I)
 _LAST_MONTH = re.compile(r"\blast month\b", re.I)
 _LAST_YEAR = re.compile(r"\blast year\b", re.I)
 _QUARTER_WORD = re.compile(r"\b(?:quarter|quarterly|q[1-4])\b", re.I)
@@ -334,8 +337,17 @@ def _dated_by_page(text: str, period: PagePeriod) -> str:
     return _BARE_MONTH_RE.sub(lambda m: f"{m.group(0)} {period.year}", text)
 
 
-def _split_sentence(text: str, a: int, b: int, as_of: Optional[date] = None) -> List[ClaimSpan]:
+def _carry(claim: str, period: str) -> str:
+    """The claim with "that month" replaced by the period it points back to."""
+    if _BACK_REF.search(claim):
+        return " ".join(_BACK_REF.sub(period, claim, count=1).split())
+    return f"{claim} {period}"
+
+
+def _split_sentence(text: str, a: int, b: int, as_of: Optional[date] = None,
+                    carried: str = "") -> List[ClaimSpan]:
     sentence = text[a:b]
+    carried_note = f"period ({carried[3:]}) from the sentence before" if carried else ""
     from_page = _page_period(sentence, as_of)
     page_note = (f"period ({from_page.words}) from the page's date ({_long_date(as_of)})"
                  if from_page else "")
@@ -351,10 +363,12 @@ def _split_sentence(text: str, a: int, b: int, as_of: Optional[date] = None) -> 
             return []
         if from_page and kind == STATISTIC:
             return [ClaimSpan(_dated_by_page(sentence, from_page), sentence, a, b, kind, [page_note])]
+        if carried and kind == STATISTIC:
+            return [ClaimSpan(_carry(sentence, carried), sentence, a, b, kind, [carried_note])]
         return [ClaimSpan(sentence, sentence, a, b, kind)]
 
     # What the sentence says once for every clause in it.
-    period = _shared_period(sentence) or (f"in {from_page.words}" if from_page else "")
+    period = _shared_period(sentence) or carried or (f"in {from_page.words}" if from_page else "")
     present = bool(_PRESENT_TENSE_RE.search(sentence)) and not _extract_years(sentence)
     # (The country is what every national figure is for already, and "the U.S.
     # Bureau of Labor Statistics reported" names an agency, not a place.)
@@ -382,6 +396,9 @@ def _split_sentence(text: str, a: int, b: int, as_of: Optional[date] = None) -> 
             if period and from_page:
                 claim += f" {period}"
                 inherited.append(page_note)
+            elif period and carried and period == carried:
+                claim = _carry(claim, period)
+                inherited.append(carried_note)
             elif period:
                 claim += f" {period}"
                 inherited.append(f"period ({period[3:]}) from the rest of the sentence")
@@ -478,8 +495,13 @@ def split_claims(text: str, max_claims: int = 12,
     text = text or ""
     found: List[ClaimSpan] = []
     said: set = set()
+    last_period = ""          # the period the latest sentence that named one named
     for a, b in _sentences(text):
-        for span in _split_sentence(text, a, b, as_of):
+        sentence = text[a:b]
+        carried = last_period if (last_period and _BACK_REF.search(sentence)
+                                  and not _extract_years(sentence)) else ""
+        last_period = _shared_period(sentence) or last_period
+        for span in _split_sentence(text, a, b, as_of, carried):
             if span.kind not in kinds:
                 continue
             if strict and _SPECULATIVE.search(span.claim):

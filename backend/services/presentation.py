@@ -9,6 +9,7 @@ Nothing here changes a verdict. It only explains one: what the verdict means,
 which figure it rests on and where that figure came from, how the check was
 done, how to cite it, and what to try when there is no answer.
 """
+import re
 from datetime import date
 from html import escape
 from typing import Any, Dict, List, Optional
@@ -49,6 +50,7 @@ _REASONS = {
         "Official figures are not published for that place at this level.",
         "Try the state or national figure.",
     ),
+    V.WHICH_ONE: ("More than one record fits these words.", "Pick the one you mean."),
     V.NOT_EMPIRICAL: (
         "This is an opinion or a prediction, not a statement that data can check.",
         "",
@@ -264,6 +266,8 @@ def _status(v) -> str:
 def _confidence(v) -> Dict[str, Any]:
     if v.verdict == V.NO_VERDICT:
         return {"tier": None, "text": ""}
+    if v.tier == "fact_check":
+        return {"tier": v.confidence, "text": "A named fact-checker's published rating of the same claim."}
     if v.tier in ("structured", "dataset"):
         text = {
             V.HIGH: "The agency's own published figure for the period and place in the claim.",
@@ -310,6 +314,14 @@ def _method(v, sources: List[Dict[str, Any]]) -> Dict[str, Any]:
             "text": (f"No direct data feed covers this, so the web was searched: {n} "
                      f"source{'s' if n != 1 else ''} read ({official} official). A verdict is given "
                      f"only when a source backs it."),
+            "model_calls": v.model_calls, "elapsed_seconds": secs,
+        }
+    if v.tier == "fact_check":
+        who = next((s["domain"] for s in sources if s["kind"] == "web"), "a fact-checker")
+        return {
+            "kind": "fact_check",
+            "title": "A published fact-check",
+            "text": f"A fact-checker ({who}) has published a check of this same claim. Its rating is shown as theirs.",
             "model_calls": v.model_calls, "elapsed_seconds": secs,
         }
     return {
@@ -390,10 +402,115 @@ def share_url(claim: str) -> str:
     return f"{config.PUBLIC_BASE_URL}/c?claim={quote(claim, safe='')}"
 
 
+_CATCH = re.compile(r"\b(?:but|however|although|though|except|only (?:until|for|in|during|when|before|after)|"
+                    r"until (?:after|he|she|they|\d)|no longer|not (?:when|while|during|after|by the time)|"
+                    r"earlier (?:life|career)|at the time)\b", re.I)
+
+
+def _s(x: Any, n: int) -> str:
+    return " ".join(str(x if x is not None else "").split())[:n]
+
+
+def _clean_chart(c: Any) -> Optional[Dict[str, Any]]:
+    """Numbers and short strings only, in one of the shapes services/charts.py
+    builds: a client draws this, so anything malformed is dropped rather than
+    half-drawn."""
+    if not isinstance(c, dict):
+        return None
+    try:
+        kind = c.get("kind")
+        if kind == "chamber":
+            seats = [[_s(p, 1) if _s(p, 1) in "DRI" else "?", v if v in ("y", "n", "o") else "o", _s(who, 60)]
+                     for p, v, who in (c.get("seats") or [])][:441]
+            if len(seats) < 10:
+                return None
+            return {"kind": kind, "chamber": _s(c.get("chamber"), 12), "total": max(len(seats), min(int(c.get("total") or 0), 441)),
+                    "title": _s(c.get("title"), 120), "yea": int(c.get("yea") or 0), "nay": int(c.get("nay") or 0),
+                    "seats": seats, "pick": [int(i) for i in (c.get("pick") or []) if 0 <= int(i) < len(seats)][:6],
+                    "tally": {p: {k: int(t.get(k) or 0) for k in ("y", "n", "o")}
+                              for p, t in (c.get("tally") or {}).items() if p in ("D", "R", "I", "?")}}
+        if kind == "ruler":
+            lo, hi = float(c["lo"]), float(c["hi"])
+            marks = [{"value": float(m["value"]), "label": _s(m.get("label"), 60),
+                      "kind": m["kind"] if m.get("kind") in ("claim", "official", "line") else "claim"}
+                     for m in c.get("markers") or []][:4]
+            if not hi > lo or not marks:
+                return None
+            band = c.get("band")
+            gap = c.get("gap")
+            return {"kind": kind, "lo": lo, "hi": hi, "ticks": [[float(t[0]), _s(t[1], 14)] for t in c.get("ticks") or []][:12],
+                    "markers": marks,
+                    "band": [float(band[0]), float(band[1]), band[2] if band[2] in ("claim", "match") else "claim"] if band else None,
+                    "gap": {"a": float(gap["a"]), "b": float(gap["b"]), "label": _s(gap.get("label"), 50)} if gap else None}
+        if kind == "trend":
+            points = [[_s(p[0], 7), float(p[1])] for p in c.get("points") or []][-241:]
+            if len(points) < 6:
+                return None
+            second = c.get("second")
+            delta = c.get("delta")
+            return {"kind": kind, "title": _s(c.get("title"), 120), "unit": _s(c.get("unit"), 2), "points": points,
+                    "source": _s(c.get("source"), 40),
+                    "marks": [{"at": _s(m.get("at"), 7), "label": _s(m.get("label"), 60),
+                               "kind": "mark" if m.get("kind") == "mark" else "dot"} for m in c.get("marks") or []][:4],
+                    "bold_from": _s(c.get("bold_from"), 7) or None,
+                    "shade": [_s(c["shade"][0], 7), _s(c["shade"][1], 7)] if c.get("shade") else None,
+                    "second": {"label": _s(second.get("label"), 60),
+                               "points": [[_s(p[0], 7), float(p[1])] for p in second.get("points") or []][-241:]}
+                    if second else None,
+                    "first_label": _s(c.get("first_label"), 60),
+                    "delta": {"big": _s(delta.get("big"), 24), "small": _s(delta.get("small"), 80)} if delta else None}
+        if kind == "snapshot":
+            tiles = [{"label": _s(t.get("label"), 30), "value": _s(t.get("value"), 16), "when": _s(t.get("when"), 40),
+                      "points": [[_s(p[0], 7), float(p[1])] for p in t.get("points") or []][-48:]}
+                     for t in c.get("tiles") or []][:4]
+            return {"kind": kind, "tiles": tiles} if len(tiles) >= 2 else None
+        if kind == "steps":
+            steps = [{"label": _s(x.get("label"), 40), "detail": _s(x.get("detail"), 60), "done": bool(x.get("done"))}
+                     for x in c.get("steps") or []][:7]
+            return {"kind": kind, "steps": steps} if len(steps) >= 2 else None
+        if kind == "label":
+            on = [_s(x, 260) for x in c.get("on") or [] if _s(x, 260)][:4]
+            off = [_s(x, 120) for x in c.get("off") or [] if _s(x, 120)][:3]
+            return {"kind": kind, "name": _s(c.get("name"), 60), "sub": _s(c.get("sub"), 80), "on": on, "off": off} \
+                if (on or off) and _s(c.get("name"), 60) else None
+        if kind == "document":
+            marked = _s(c.get("marked"), 240)
+            return {"kind": kind, "kicker": _s(c.get("kicker"), 70), "title": _s(c.get("title"), 80), "marked": marked,
+                    "date": _s(c.get("date"), 80)} if marked else None
+        if kind == "nutrition":
+            official = float(c["official"])
+            claim = c.get("claim")
+            return {"kind": kind, "food": _s(c.get("food"), 80), "portion": _s(c.get("portion"), 80),
+                    "nutrient": _s(c.get("nutrient"), 30), "official": official, "official_shown": _s(c.get("official_shown"), 30),
+                    "claim": float(claim) if claim else None, "claim_shown": _s(c.get("claim_shown"), 30)} \
+                if official >= 0 else None
+        if kind == "slope":
+            pts = [{"when": _s(p.get("when"), 30), "claim": _s(p.get("claim"), 24), "official": _s(p.get("official"), 24),
+                    "value": float(p["value"]), "ok": bool(p.get("ok"))} for p in c.get("points") or []][:2]
+            return {"kind": kind, "points": pts} if len(pts) == 2 else None
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None
+    return None
+
+
 def build_display(v) -> Dict[str, Any]:
     status = _status(v)
     key, meaning = _VERDICTS.get(v.verdict, ("no-verdict", ""))
     label = _LABELS.get(v.verdict, v.verdict)
+    if v.verdict == V.NO_VERDICT and v.reason == V.NO_VALUE_IN_CLAIM and v.evidence:
+        # A figure named, not a claim made ("unemployment rate in Ohio"):
+        # the answer is the figure, not a failure to judge.
+        label, meaning = "Official figure", "The text names a figure rather than stating one; this is the official number."
+        if (v.evidence[0] or {}).get("metric") == "regulatory_record":
+            label, meaning = "Official record", "The text asks what the record shows; this is the record."
+    # True as far as it goes, with something a reader must know: "was Reagan a
+    # Democrat" is yes until 1962. The search's own explanation says so; the
+    # label should not hide it behind a bare "Supported".
+    told = " ".join(str(x) for x in ((getattr(v, "reported", None) or {}).get("explanation"), v.headline) if x)
+    if v.tier == "grounded" and v.verdict == V.SUPPORTED and _CATCH.search(told):
+        label, meaning = "Supported, with a catch", "True as far as it goes. Read the explanation for what it leaves out."
+    if v.verdict == V.NO_VERDICT and v.reason == V.WHICH_ONE:
+        label, meaning = "Which one?", "More than one record fits these words. Pick the one you mean."
     if status == "unavailable":
         key, label = "unavailable", "Couldn't check"
         meaning = "An outage on our side, not a judgment about the claim."
@@ -439,7 +556,7 @@ def build_display(v) -> Dict[str, Any]:
         summary = reported.get("explanation") or (summary if reported_value else said) or summary
 
     reason = None
-    if v.verdict == V.NO_VERDICT and v.reason:
+    if v.verdict == V.NO_VERDICT and v.reason and label not in ("Official figure", "Official record", "Which one?"):
         why, try_next = _REASONS.get(v.reason, ("", ""))
         if status == "limited":
             why, try_next = "", "Exact-figure checks still work."
@@ -464,6 +581,11 @@ def build_display(v) -> Dict[str, Any]:
         "confidence": _confidence(v),
         "reading": _reading(v.points or []),
         "revision": revision,
+        "charts": [c for c in (_clean_chart(x) for x in (getattr(v, "charts", None) or [])[:3]) if c],
+        "next": [{"label": _s(n.get("label"), 60), "query": _s(n.get("query"), 200)}
+                 for n in (getattr(v, "next", None) or []) if n.get("label") and n.get("query")][:4],
+        "choices": [{"label": str(c.get("label") or "")[:160], "query": str(c.get("query") or "")[:200]}
+                    for c in (getattr(v, "choices", None) or []) if c.get("label") and c.get("query")][:8],
         "reason": reason,
         "comparisons": comparisons,
         "reported_value": reported_value,

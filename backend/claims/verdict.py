@@ -60,6 +60,9 @@ NO_VALUE_IN_CLAIM = "claim_states_no_checkable_value"
 TREND_CLAIM = "claim_describes_a_trend_and_needs_a_series"
 UNRESOLVED_PERIOD = "claim_names_a_period_that_cannot_be_resolved_to_a_date"
 ALTERNATE_MEASURE = "agency_publishes_more_than_one_official_figure"
+# The words fit several records ("did the Senate pass the bill today"): the
+# answer lists them, each one tap from its own check.
+WHICH_ONE = "more_than_one_record_fits"
 # The official figure is so far from the claim's that the claim was probably
 # read as the wrong measure or place, and nothing was available to read it again.
 UNSURE_READING = "claim_could_not_be_read_with_confidence"

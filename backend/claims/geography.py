@@ -108,6 +108,8 @@ _NOT_A_PLACE = frozenset("""
 january february march april may june july august september october november
 december q1 q2 q3 q4 congress medicare medicaid social security wall street
 main street
+jan feb mar apr jun jul aug sep sept oct nov dec
+gdp gnp cpi ppi pce fy bls bea cbo fda ftc usda cdc fbi epa irs hud eia doj dhs omb gao
 """.split())
 
 # "… in France", "… on Mars", "… across Europe". Capitalisation is the signal
@@ -413,6 +415,24 @@ def _the_figure_is_american(lowered: str) -> bool:
     return max(us) > max(names)
 
 
+_AP_STATES = {
+    "ala.": "alabama", "ariz.": "arizona", "ark.": "arkansas", "calif.": "california", "colo.": "colorado",
+    "conn.": "connecticut", "del.": "delaware", "fla.": "florida", "ga.": "georgia", "ill.": "illinois",
+    "ind.": "indiana", "kan.": "kansas", "ky.": "kentucky", "la.": "louisiana", "md.": "maryland",
+    "mass.": "massachusetts", "mich.": "michigan", "minn.": "minnesota", "miss.": "mississippi",
+    "mo.": "missouri", "mont.": "montana", "neb.": "nebraska", "nev.": "nevada", "n.h.": "new hampshire",
+    "n.j.": "new jersey", "n.m.": "new mexico", "n.y.": "new york", "n.c.": "north carolina",
+    "n.d.": "north dakota", "okla.": "oklahoma", "ore.": "oregon", "pa.": "pennsylvania",
+    "r.i.": "rhode island", "s.c.": "south carolina", "s.d.": "south dakota", "tenn.": "tennessee",
+    "tex.": "texas", "vt.": "vermont", "va.": "virginia", "wash.": "washington", "w.va.": "west virginia",
+    "wis.": "wisconsin", "wyo.": "wyoming",
+}
+_PLACE_PREP = r"(?:\b(?:in|for|across|throughout|from)\s+)"
+_POSTAL_RE = re.compile(_PLACE_PREP + r"([A-Z]{2})\b(?![.'\u2019-]\w)|\b([A-Z]{2})['\u2019]s\b")
+_AP_RE = re.compile(_PLACE_PREP + "(" + "|".join(re.escape(k.title() if "." not in k[:-1] else k.upper())
+                                                for k in sorted(_AP_STATES, key=len, reverse=True)) + ")")
+
+
 def resolve_geography(text: str) -> Optional[Geography]:
     """Return the geography a claim is about, or None if it names no place.
 
@@ -467,6 +487,19 @@ def resolve_geography(text: str) -> Optional[Geography]:
 
     for abbrev, full in _STATE_ABBREV.items():
         if _word_bounded(lowered, abbrev):
+            return Geography(name=full.title(), level="state", fips=_STATE_FIPS[full])
+
+    # "in TX", "TX's", "in Tex.": a postal code or a newspaper's abbreviation,
+    # where a place is expected. Never in a line typed all in capitals, where
+    # IN, OR and ME are words.
+    if any(c.islower() for c in text):
+        code = _POSTAL_RE.search(text)
+        if code and (code.group(1) or code.group(2)) in USPS:
+            full = USPS[code.group(1) or code.group(2)]
+            return Geography(name=full.title(), level="state", fips=_STATE_FIPS[full])
+        ap = _AP_RE.search(text)
+        if ap:
+            full = _AP_STATES[ap.group(1).lower()]
             return Geography(name=full.title(), level="state", fips=_STATE_FIPS[full])
 
     if _the_figure_is_american(lowered):
