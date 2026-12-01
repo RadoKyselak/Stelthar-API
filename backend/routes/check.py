@@ -55,6 +55,7 @@ async def check_endpoint(req: CheckRequest, request: Request) -> Dict[str, Any]:
         result["said_on"] = req.said_on or ""
     from utils import usage
     await usage.count("page" if req.url is not None else "passage")
+    await usage.count_where(request)
     await usage.count("claims", result["count"])
     await usage.count_verdicts(e["result"]["display"]["verdict"]["key"] for e in result["claims"])
     logger.info(

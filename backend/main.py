@@ -336,6 +336,7 @@ async def verify_v2_endpoint(req: VerifyRequest, request: Request) -> Dict[str, 
     result.fact_checks = await fact_checks.finish(related)
     out = to_response_dict(result)
     await _usage.count("claim")
+    await _usage.count_where(request)
     await _usage.count_verdicts([out["display"]["verdict"]["key"]])
     logger.info(
         "v2 verification complete",
@@ -395,6 +396,7 @@ async def verify(req: VerifyRequest, request: Request) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail="Claim cannot be empty.")
     result = await verify_compat.verify(claim, client_ip=_client_ip(request))
     await _usage.count("claim")
+    await _usage.count_where(request)
     await _usage.count_verdicts([((result.get("display") or {}).get("verdict") or {}).get("key", "no-verdict")])
     logger.info(
         "verification complete",
