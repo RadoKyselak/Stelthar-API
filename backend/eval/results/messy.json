@@ -911,7 +911,7 @@
    "want": "choices",
    "route": "check",
    "label": "Which one?",
-   "text": "The Senate's list shows no recorded vote on December 1, 2026 so far. Its most recent were on November 30, 2026. The Senate held 1 recorded vote on November 30, 2026: On the Nomination PN1272-13 (confirmed, 59\u201336).",
+   "text": "The Senate held 1 recorded vote on December 1, 2026: On the Nomination PN1272-3 (confirmed, 53\u201346).",
    "choices": 1,
    "chart": null,
    "ok": true
@@ -921,7 +921,7 @@
    "want": "choices",
    "route": "check",
    "label": "Which one?",
-   "text": "The Senate held 1 recorded vote on November 30, 2026: On the Nomination PN1272-13 (confirmed, 59\u201336).",
+   "text": "The Senate held 1 recorded vote on December 1, 2026: On the Nomination PN1272-3 (confirmed, 53\u201346).",
    "choices": 1,
    "chart": null,
    "ok": true
@@ -931,7 +931,7 @@
    "want": "choices",
    "route": "find",
    "label": "Which one?",
-   "text": "The Senate's list shows no recorded vote on December 1, 2026 so far. Its most recent were on November 30, 2026. The Senate held 1 recorded vote on November 30, 2026: On the Nomination PN1272-13 (confirmed, 59\u201336).",
+   "text": "The Senate held 1 recorded vote on December 1, 2026: On the Nomination PN1272-3 (confirmed, 53\u201346).",
    "choices": 1,
    "chart": null,
    "ok": true

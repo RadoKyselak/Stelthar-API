@@ -8,3 +8,5 @@ htmlcov/
 .coverage
 .cache/
 dist/
+# Eval inputs that quote other publishers' wording; kept on this machine only
+backend/eval/local/

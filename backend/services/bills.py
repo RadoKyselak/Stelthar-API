@@ -107,7 +107,8 @@ _ACTS: Tuple[Tuple[str, int, int, str, str], ...] = (
      "Honoring our Promise to Address Comprehensive Toxics Act"),
     (r"\bFiscal Responsibility Act\b", re.I, 118, "hr 3746", "Fiscal Responsibility Act"),
     (r"\bLaken Riley Act\b", re.I, 119, "s 5", "Laken Riley Act"),
-    (r"\b(?:One )?Big Beautiful Bill(?: Act)?\b", re.I, 119, "hr 1", "One Big Beautiful Bill Act"),
+    (r"\b(?:One )?Big Beautiful Bill(?: Act)?\b|\bOBBBA?\b|\bTrump['’]?s\s+(?:big|mega)[ -]?(?:beautiful\s+)?bill\b"
+     r"|\b(?:the\s+)?megabill\b", re.I, 119, "hr 1", "One Big Beautiful Bill Act"),
     (r"\bGENIUS Act\b", 0, 119, "s 1582", "GENIUS Act"),
     (r"\bTAKE IT DOWN Act\b|\bTake It Down Act\b", 0, 119, "s 146", "TAKE IT DOWN Act"),
     (r"\bEpstein (?:Files )?(?:Transparency )?(?:Act|Bill)\b", re.I, 119, "hr 4405", "Epstein Files Transparency Act"),

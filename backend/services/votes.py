@@ -357,6 +357,9 @@ def judge_all(reads: List[Optional[Read]], votes_: List[dict], subject: str) -> 
         parts.append(_judge_member(r, mine, subject) if r.kind == "member" else _judge_party(r, mine, subject))
     if len(parts) == 1:
         return parts[0]
+    # A part that names two possible members settles nothing about the whole.
+    parts = [p if p is None or p.verdict in (SUPPORTED, CONTRADICTED, MISLEADING, MOSTLY_ACCURATE) else None
+             for p in parts]
     outcome = logic.conjunction(p.verdict if p is not None else None for p in parts)
     if outcome is None:
         return None
@@ -479,14 +482,38 @@ def _vote_fact(v: dict, label: str, official: str, pick=()) -> Any:
 
 # ------------------------------------------------------------------ judging
 
+_CAST = {rollcall.YEA: "voted Yea (for)", rollcall.NAY: "voted Nay (against)", rollcall.PRESENT: "voted Present",
+         rollcall.NOT_VOTING: "did not vote"}
+
+
+def _which_member(found: List[Tuple[dict, dict]], r: Read, subject: str) -> Optional[Verdict]:
+    """"Did Collins vote for it": a senator and a representative share the
+    name. Each one's vote, and no verdict on a claim that names neither."""
+    from claims.verdict import NO_VERDICT, WHICH_ONE
+    said = "against" if r.direction == AGAINST else "for"
+    bill = subject.split(", the ", 1)[1] if ", the " in subject else subject
+    lines, choices, dps = [], [], []
+    for v, m in found[:6]:
+        who = _show_member(m, v["chamber"], m["last"])
+        did = _CAST.get(m["vote"], f"is recorded as {m['vote']}")
+        lines.append(f"{who} {did}")
+        title = "Senator" if v["chamber"] == UPPER else "Representative"
+        name = f"{m['first']} {m['last']}".strip()
+        choices.append({"label": f"{who}: {did}"[:140], "query": f"{title} {name} voted {said} the {bill}"})
+        if not any(d.source_url == v["url"] for d in dps):
+            dps.append(_vote_fact(v, f"{v['chamber']} vote on {subject}", _tally(v),
+                                  pick=[x for w, x in found if w is v]))
+    surname = r.name.split()[-1]
+    head = (f"{len(found)} members named {surname} voted on {subject}: " + "; ".join(lines)
+            + ". The claim does not say which one.")
+    dps[0].extra["choices"] = choices
+    out = verdict(NO_VERDICT, head, dps, caveats=[ONLY_ROLL_CALL])
+    out.reason = WHICH_ONE
+    return out
+
+
 def _judge_member(r: Read, votes: List[dict], subject: str) -> Optional[Verdict]:
-    found = []
-    for v in votes:
-        hits = _find_member(v, r.name)
-        if len(hits) == 1:
-            found.append((v, hits[0]))
-        elif len(hits) > 1 and (not r.chamber or v["chamber"] == r.chamber):
-            return None     # two members share the name; the claim does not say which
+    found = [(v, hit) for v in votes for hit in _find_member(v, r.name)]
     # "Senator Sanders voted against the Patriot Act": he was in the House
     # then. The chamber the claim's title names wins; the other is a fallback.
     named = [f for f in found if f[0]["chamber"] == r.chamber]
@@ -494,6 +521,8 @@ def _judge_member(r: Read, votes: List[dict], subject: str) -> Optional[Verdict]
     want = _tokens(r.name)
     if len(found) > 1 and len(want) > 1:    # a given name picks between two of one surname
         found = [f for f in found if f[1]["first"] and _same_given(_tokens(f[1]["first"])[0], want[0])] or found
+    if len(found) > 1:
+        return _which_member(found, r, subject)     # two members share the name: how each voted
     if len(found) != 1:
         return None
     v, m = found[0]
@@ -703,6 +732,8 @@ def topic(text: str) -> bool:
     ref = bills._ref(t)
     if read(t, ref.span if ref is not None and ref.level == "federal" else None) is not None:
         return True
+    if ref is not None and ref.level == "federal" and _TIE.search(t[:ref.span[0]] + "BILL" + t[ref.span[1]:]):
+        return True         # "the Vice President broke the tie on ..."
     # A vote on a measure this module cannot name ("voted against the border
     # bill") is still a claim about a roll call, for a search to settle.
     voted = _VOTED.search(t)
@@ -756,6 +787,52 @@ def _record(votes_: List[dict], subject: str, state: str = "") -> Optional[Verdi
     out = verdict(NO_VERDICT, " ".join(lines), dps, caveats=[ONLY_ROLL_CALL])
     out.reason = NO_VALUE_IN_CLAIM
     return out
+
+
+_TIE = re.compile(r"(?P<name>" + _PERSON + r"|[Tt]he [Vv]ice [Pp]resident|[Tt]he VP)\s+(?:cast|casts|casting|broke|breaks|"
+                  r"had to break|had to cast|was)\s+(?:the|a)\s+(?:tie[- ]?breaking vote|tie[- ]?breaker|tie|"
+                  r"deciding vote)\b")
+_VICE_PRESIDENTS = ((date(2025, 1, 20), "Vance", "JD Vance"), (date(2021, 1, 20), "Harris", "Kamala Harris"),
+                    (date(2017, 1, 20), "Pence", "Mike Pence"), (date(2009, 1, 20), "Biden", "Joe Biden"),
+                    (date(2001, 1, 20), "Cheney", "Dick Cheney"), (date(1993, 1, 20), "Gore", "Al Gore"))
+
+
+async def _tiebreak(text: str) -> Optional[Verdict]:
+    """"Vance cast the tie-breaking vote on the Big Beautiful Bill": the
+    Senate's passage vote says whether it was tied and how the Vice President voted."""
+    from services import bills
+    ref = bills._ref(text)
+    if ref is None or ref.level != "federal":
+        return None
+    m = _TIE.search(text[:ref.span[0]] + "BILL" + text[ref.span[1]:])
+    if not m or re.search(r"\bnot\b|n['’]t\b|\bnever\b", text, re.I):
+        return None
+    rec, _ = await bills._federal(ref)
+    if rec is None:
+        return None
+    files = _passage_votes(await congress.actions(ref.congress, ref.kind, ref.number))
+    v = await rollcall.vote(files[UPPER]) if UPPER in files else None
+    if not v or not v.get("date"):
+        return None
+    subject = f"{rec.label}, the {rec.title}" if rec.title and len(rec.title) <= 90 else rec.label
+    day = date.fromisoformat(v["date"])
+    vp = next(((short, full) for start, short, full in _VICE_PRESIDENTS if day >= start), None)
+    tied = v["yea"] == v["nay"] and bool((v.get("tie_breaker") or "").strip())
+    named = m.group("name")
+    generic = named.lower().startswith("the ")
+    if not tied:
+        good = False
+        line = (f"The Senate's vote on {subject} on {_show_day(v['date'])} was {v['yea']}–{v['nay']} "
+                f"({re.sub(r'\s*\(.*$', '', v['result'] or '').strip()}). It was not tied, so no tie-breaking vote was cast.")
+    else:
+        who = f"Vice President {vp[1]}" if vp else "the Vice President"
+        good = generic or (vp is not None and _tokens(named)[-1:] == _tokens(vp[0]))
+        line = (f"The Senate's vote on {subject} on {_show_day(v['date'])} was tied {v['yea']}–{v['nay']}, "
+                f"and {who} broke the tie, voting {v['tie_breaker']}.")
+        if not good:
+            line += f" It was not {named}."
+    dp = _vote_fact(v, f"Senate vote on {subject}", _tally(v))
+    return verdict(SUPPORTED if good else CONTRADICTED, line, [dp], caveats=[ONLY_ROLL_CALL])
 
 
 async def _by_number(text: str) -> Optional[Verdict]:
@@ -856,7 +933,7 @@ async def check(text: str, parsed=None) -> Optional[Verdict]:
             return judge_all(reads, votes_, subject)
         if loose is not None and (loose.kind == "confirm" or loose.nominee):
             return await _check_confirm(loose)
-        for other in (_by_number, _bill_record, _recent):
+        for other in (_tiebreak, _by_number, _bill_record, _recent):
             got_ = await other(t)
             if got_ is not None:
                 return got_

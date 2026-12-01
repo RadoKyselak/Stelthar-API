@@ -326,7 +326,7 @@ def assess(parsed: ParsedClaim, evidence: List[Datapoint]) -> Verdict:
     # million). Inside it but well off the figure is close, not right. Rates
     # are left alone: "4%" for 3.6% is how people round a rate.
     loose = bool(agrees and parsed.comparator == "equals" and rel is not None
-                 and official.quantity.family != "percent"
+                 and (official.quantity.family != "percent" or claimed.approximate)
                  and abs(rel) > ROUNDING_MAX_RELATIVE)
     if loose:
         agrees = False

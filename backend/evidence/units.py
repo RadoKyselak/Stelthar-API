@@ -115,8 +115,12 @@ class Quantity:
             return None
         # Half the last written place: 9% covers [8.5, 9.5).
         tol = self.precision / 2.0
-        # A hedge ("about $73,000") widens it by an order of magnitude.
-        return tol * 10.0 if self.approximate else tol
+        # A hedge ("about $73,000") widens it by an order of magnitude. A rate is
+        # written to its last digit even when hedged: "around 5 percent" is not
+        # 0 to 10 percent, which is what tenfold made it (3.6% came back Supported).
+        if not self.approximate:
+            return tol
+        return tol * (4.0 if self.family == PERCENT else 10.0)
 
     def compare_to(self, other: "Quantity", tolerance: Optional[float] = None) -> "Comparison":
         """Compare against an authoritative quantity.

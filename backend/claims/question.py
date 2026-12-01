@@ -70,11 +70,13 @@ _PREDICATE = re.compile(
     r"increasing|decreasing|dropping|climbing|coming|getting|growing|shrinking|slowing|cooling|still|really|"
     r"actually|too|so|very|high|low|bad|good|great|terrible|crazy|insane|expensive|cheap|worse|better|fda|"
     r"federally|officially|currently|now|out|a|an|the\s+(?:highest|lowest|worst|best|biggest|largest)|"
-    r"between|not|n['’]t|equal|worth|required|allowed|available|in\s+a\s+recession|at\s+a|negative|positive)$", re.I)
+    r"between|not|n['’]t|equal|worth|required|allowed|available|in\s+a\s+recession|at\s+a|negative|positive|"
+    r"bigger|smaller|larger|greater|cheaper|pricier)$", re.I)
 _TITLE = re.compile(r"\b(sen(?:ator)?|rep(?:resentative)?|congress(?:man|woman)|president|gov(?:ernor)?|"
                     r"justice|judge|speaker|leader)\.?\s+([a-z][a-z'’-]+)(\s+[a-z][a-z'’-]+)?", re.I)
 _NOT_A_NAME = frozenset("vote voted votes voting for against on in the a an of to and or who that is was did does "
-                        "said say says sign signed pass passed from at by with".split())
+                        "said say says sign signed pass passed from at by with broke breaks cast casts has had will "
+                        "would vetoed veto announced announces issued ordered pardoned fired nominated".split())
 
 # What the words ask for, when they state no figure.
 _DOWN = (r"going down|coming down|falling|dropping|declining|decreasing|slowing(?: down)?|cooling(?: off)?|"
@@ -96,7 +98,7 @@ _PROPER = (
     (re.compile(r"\btake it down act\b", re.I), lambda m: "TAKE IT DOWN Act"),
     (re.compile(r"\b(senate|house|congress|democrats?|republicans?|gop)\b"),
      lambda m: m.group(1).upper() if m.group(1) == "gop" else m.group(1).capitalize()),
-    (re.compile(r"\b(trump|biden|obama|harris|vance|bush|clinton|reagan|pelosi|schumer|mcconnell|sanders|"
+    (re.compile(r"\b(trump|biden|obama|harris|vance|pence|cheney|gore|bush|clinton|reagan|pelosi|schumer|mcconnell|sanders|"
                 r"manchin|ozempic|wegovy|tiktok)\b"),
      lambda m: "TikTok" if m.group(1) == "tiktok" else "McConnell" if m.group(1) == "mcconnell"
      else m.group(1).capitalize()),
@@ -132,7 +134,8 @@ def _name_case(text: str) -> str:
         kept = [words[0].capitalize()]
         if len(words) > 1:
             kept.append(words[1].capitalize() if words[1].lower() not in _NOT_A_NAME else words[1])
-        return f"{m.group(1).capitalize()} {' '.join(kept)}"
+        dot = "." if m.group(0)[len(m.group(1)):len(m.group(1)) + 1] == "." else ""
+        return f"{m.group(1).capitalize()}{dot} {' '.join(kept)}"
     return _TITLE.sub(fix, text)
 
 
@@ -182,6 +185,29 @@ def _voter_case(text: str) -> str:
     return name + text[m.start("verb"):]
 
 
+_BEFORE_A_NOUN = frozenset("the a an this that its their our national annual monthly yearly weekly daily average total "
+                           "federal state record big huge sharp steep price rate tax".split())
+
+# What has not happened yet is on no record.
+_FUTURE = re.compile(r"\bwill\b|\bwon['’]t\b|\bgoing to\b|\bgonna\b|\bnext (?:week|month|quarter|year)\b|"
+                     r"\bby (?:next|the end)\b|\bsoon\b|\bforecast|\bpredict|\bexpected to\b|\babout to\b", re.I)
+# A judgment or a cause, asked about a figure: no figure settles it.
+_JUDGED = re.compile(
+    r"\b(?:an?\s+)?(?:good|bad|great|terrible|smart|stupid|dumb|fair|unfair)\s+(?:idea|thing|policy|plan|move|deal)\b|"
+    r"\bshould(?:n['’]t)?\b|\bought to\b|\bworth it\b|\b(?:good|bad|better|worse|best|worst)\s+(?:for|at|on|with)\b|"
+    r"\b(?:to blame|at fault|responsible)\b|\b(?:fault|blame)\b|\bdeserves?\b|"
+    r"\bdo(?:ing|es|ne)?\s+an?\s+(?:good|bad|great|terrible)\s+job\b", re.I)
+
+
+def asks_future(text: str) -> bool:
+    return bool(_FUTURE.search(text or ""))
+
+
+def asks_judgment(text: str) -> bool:
+    """"Is raising the minimum wage a good idea", "are Democrats better for the economy"."""
+    return bool(_JUDGED.search(text or ""))
+
+
 def _split_subject(rest: str) -> Tuple[str, str]:
     """("the national debt", "36 trillion") for "the national debt 36 trillion"."""
     words = rest.split()
@@ -196,12 +222,41 @@ def _split_subject(rest: str) -> Tuple[str, str]:
     return " ".join(words[:cut]), " ".join(words[cut:])
 
 
+_QUOTES = "\"“”„«»"
+_SAID = re.compile(
+    r"^(?P<who>(?:(?:President|Vice President|Sen\.|Senator|Rep\.|Representative|Gov\.|Governor|Speaker|Secretary)\s+)?"
+    r"[A-Z][\w.'’-]+(?:\s+[A-Z][\w.'’-]+){0,3})\s+(?:said|says|claimed|claims|stated|states|wrote|tweeted|posted|"
+    r"argued|insisted|boasted|bragged)\s+(?:that\s+)?(?:(?P<pron>he|she|they)\s+)?(?=[" + _QUOTES + r"])")
+
+
+def unquoted(text: str) -> str:
+    """The claim inside a quotation: 'Trump said he "inherited the worst
+    inflation in American history."' -> "Trump inherited the worst inflation
+    in American history." Text without quotation marks is returned as it is."""
+    if not any(q in text for q in _QUOTES):
+        return text
+    m = _SAID.match(text)
+    if m:
+        who = m.group("who").split()[-1] if m.group("pron") else ""
+        text = (who + " " if who else "") + text[m.end():]
+    out = re.sub(rf"\s*[{_QUOTES}]\s*", " ", text)
+    out = re.sub(r"\s*(?:\.\.\.|…)\s*", " ", out)
+    out = re.sub(r"\s+([.,;?!])", r"\1", " ".join(out.split()))
+    return re.sub(r"\.\.$", ".", out).strip()
+
+
 def as_statement(text: str) -> Asked:
     """The claim a typed line asks about. Unchanged when it is already one."""
     typed = " ".join((text or "").split())
     if not typed:
         return Asked(typed)
-    raw = proper(typed)
+    said = unquoted(typed)
+    raw = proper(said)
+    if said != typed:
+        got = as_statement_(raw)
+        named = _voter_case(got.statement)
+        got.statement, got.changed = named, True
+        return got
     got = as_statement_(raw)
     named = _voter_case(got.statement)
     if named != got.statement:
@@ -232,6 +287,8 @@ def as_statement_(raw: str) -> Asked:
     if aux in ("did", "does", "do"):
         for i in range(1, len(words)):
             base = words[i].lower()
+            if base in _PAST and words[i - 1].lower() in _BEFORE_A_NOUN:
+                continue        # "did the national average ...": the average, not "averaged"
             if base in _PAST:
                 verb = _PAST[base] if aux == "did" else (
                     _THIRD.get(base, base + "s") if aux == "does" else base)

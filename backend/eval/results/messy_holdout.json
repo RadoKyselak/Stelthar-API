@@ -1,6 +1,6 @@
 {
  "queries": 50,
- "passed": 48,
+ "passed": 49,
  "by_kind": {
   "verdict": [
    16,
@@ -19,12 +19,12 @@
    2
   ],
   "none": [
-   5,
+   6,
    6
   ]
  },
  "seconds": 0.9,
- "charts": 26,
+ "charts": 25,
  "rows": [
   {
    "q": "has the fda approved wegovy",
@@ -494,7 +494,7 @@
    "want": "choices",
    "route": "check",
    "label": "Which one?",
-   "text": "The Senate's list shows no recorded vote on December 1, 2026 so far. Its most recent were on November 30, 2026. The Senate held 1 recorded vote on November 30, 2026: On the Nomination PN1272-13 (confirmed, 59\u201336).",
+   "text": "The Senate held 1 recorded vote on December 1, 2026: On the Nomination PN1272-3 (confirmed, 53\u201346).",
    "choices": 1,
    "chart": null,
    "ok": true
@@ -513,11 +513,11 @@
    "q": "will the fed cut rates next month",
    "want": "none",
    "route": "check",
-   "label": "Official figure",
-   "text": "Federal funds target range, upper limit was 4.00% (as of 2026-12-01 (latest observation)).",
+   "label": "Can't verify",
+   "text": "That has not happened yet, so no official record can answer it. Ask what the figure is now, or how it has moved.",
    "choices": 0,
-   "chart": "trend",
-   "ok": false
+   "chart": null,
+   "ok": true
   },
   {
    "q": "is bitcoin going up",

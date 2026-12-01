@@ -238,3 +238,48 @@ def test_computed_annual_mean_rounds_half_up_as_bls_does():
     rows = [{"year": "2017", "period": f"M{i:02d}", "value": v} for i, v in enumerate(months, 1)]
     value, how, count = bls._annual_value(rows, 2017)
     assert (value, count) == (4.4, 12) and "to 1 dp" in how
+
+
+async def test_bea_down_the_figure_comes_from_fred_and_says_so(monkeypatch):
+    from datetime import date
+    from evidence.sources import bea
+    from services import derived
+    from services.lookup import lookup
+
+    async def down(*a, **k):
+        raise SourceUnavailable("BEA", "request failed: 503")
+
+    async def fred(s, start=None, end=None, vintage=None):
+        return [(date(2012, 1, 1), 16253.97)] if s.sid == "GDPA" else []
+    monkeypatch.setattr(bea, "_fetch_table", down)
+    monkeypatch.setattr(derived, "_rows", fred)
+    r = await lookup("gdp 2012")
+    assert r.ok and r.value == "$16.25 trillion" and "read from FRED" in r.note, (r.headline, r.note)
+    nothing = await lookup("national defense spending 2012")       # no copy of this one
+    assert not nothing.ok
+
+
+async def test_the_official_poverty_rate_is_the_one_census_headlines(monkeypatch):
+    from evidence.sources import census
+    from services.verify_v2 import verify
+
+    async def acs(*a, **k):
+        from claims.parser import parse_claim
+        from evidence.datapoint import Datapoint, Geography, Period
+        from evidence.units import PERCENT, Quantity
+        return [Datapoint(quantity=Quantity(magnitude=12.5, family=PERCENT, raw="12.5"), metric="poverty_rate",
+                          label="Poverty rate", observed=Period(year=2023, basis="ACS 1-year estimate"),
+                          geography=Geography.national(), source="CENSUS", source_url="https://data.census.gov/",
+                          series_id="S1701_C03_001E", raw_value="12.5", extra={})]
+
+    async def cps(year):
+        dp = (await acs())[0]
+        from dataclasses import replace
+        from evidence.units import PERCENT, Quantity
+        return replace(dp, quantity=Quantity(magnitude=11.1, family=PERCENT, raw="11.1"),
+                       label="Official poverty rate (CPS ASEC)", series_id="histpov2", raw_value="11.1")
+    monkeypatch.setattr(config, "CENSUS_API_KEY", "set")
+    monkeypatch.setattr(census, "fetch", acs)
+    monkeypatch.setattr(census, "official_poverty", cps)
+    v = await verify("The official poverty rate was 11.1% in 2023", allow_grounding=False)
+    assert v.verdict == SUPPORTED and v.evidence[0]["series_id"] == "histpov2", v.headline

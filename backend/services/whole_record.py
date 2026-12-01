@@ -22,7 +22,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Callable, Dict, FrozenSet, List, Optional, Tuple
 
 from claims.geography import _STATE_FIPS, USPS, resolve_geography
-from claims.verdict import CONTRADICTED, NO_VALUE_IN_CLAIM, NO_VERDICT, SUPPORTED, Verdict
+from claims.verdict import CONTRADICTED, MISLEADING, NO_VALUE_IN_CLAIM, NO_VERDICT, SUPPORTED, Verdict
 from config import logger
 from evidence.excerpt import make as make_excerpt, row as ex_row
 from evidence.datapoint import POINT_IN_TIME, Period
@@ -48,6 +48,10 @@ class Measure:
     # before it was all on the other side.
     complete: FrozenSet[str] = frozenset()
     before: str = ""                # what to say when it does not
+    loader: Optional[Callable] = None   # rows from somewhere other than FRED
+    source: str = ""                # ... and what to cite for them
+    url: str = ""
+    grows: bool = False             # a count that rises with the population: a record is the usual state
 
 
 def _s(sid: str, freq: str, family: str, title: str, publisher, units: str) -> derived.Series:
@@ -65,6 +69,10 @@ def _money(places: int) -> Callable[[float], str]:
 def _price(sid: str, noun: str, words: str, metric: str, per: str, places: int = 2, plural: bool = False) -> Measure:
     return Measure(_s(sid, "M", USD, f"Average price, {per}", _BLS, "dollars, U.S. city average"), f"the price of {noun}",
                    _money(places), (metric,), words, plural=plural, complete=frozenset({">"}))
+
+
+def _OVERDOSE():
+    return _overdose_rows()
 
 
 MEASURES: Tuple[Measure, ...] = (
@@ -108,7 +116,20 @@ MEASURES: Tuple[Measure, ...] = (
     Measure(derived.GDP_ANNUAL, "real GDP growth", _pct(1), ("real_gdp_growth",), r"(?:real )?gdp growth(?: rate)?",
             complete=frozenset({">", "<"})),
     Measure(_s("PAYEMS", "M", JOBS, "Total nonfarm payroll employment", _BLS, "thousands of jobs"),
-            "the number of jobs on payrolls", lambda v: humanize(v, JOBS), (), r"jobs", scale=1e3),
+            "the number of jobs on payrolls", lambda v: humanize(v, JOBS), (),
+            r"jobs|(?:americans|people|workers)\s+(?:are\s+|were\s+)?(?:working|employed)|employment(?!\s+rate)",
+            scale=1e3, grows=True),
+    Measure(_s("histpov2", "A", PERCENT, "Official poverty rate (CPS ASEC)", ("U.S. Census Bureau", "Census"),
+               "percent of people below the poverty level"), "the official poverty rate", _pct(1), ("poverty_rate",),
+            r"(?:official\s+)?poverty(?:\s+rate)?", loader=lambda: _poverty_rows(), source="CENSUS",
+            url="https://www.census.gov/data/tables/time-series/demo/income-poverty/historical-poverty-people.html",
+            before="The official measure begins in 1959; nothing earlier is comparable."),
+    Measure(_s("xkb8-kh2a", "M", JOBS, "Drug overdose deaths, 12 months ending", ("CDC, National Center for Health "
+               "Statistics", "CDC"), "deaths in the 12 months ending that month, provisional"),
+            "drug overdose deaths over the past 12 months", lambda v: f"{v:,.0f}", (),
+            r"(?:drug\s+)?overdose\s+deaths|(?:fatal\s+)?overdoses", loader=_OVERDOSE, source="CDC", plural=True,
+            url="https://www.cdc.gov/nchs/nvss/vsrr/drug-overdose-data.htm",
+            before="These provisional counts begin in 2015."),
     Measure(_s("CUUR0000SEHA", "M", INDEX, "Rent of primary residence (CPI-U)", _BLS, "index, 1982-84=100"),
             "rent", lambda v: f"{v:,.1f}", ("cpi_rent",), r"rents?"),
     Measure(_s("CPIAUCNS", "M", INDEX, "Consumer prices (CPI-U)", _BLS, "index, 1982-84=100"),
@@ -119,6 +140,12 @@ _DEBT_OWED_BY_OTHERS = re.compile(r"\b(?:student|credit[- ]card|household|consum
 
 # Words these questions are made of. Anything else may change what is measured.
 _PLAIN = frozenset("""
+straight consecutive successive row running quarters weeks president declined declining decline climb rising rise
+fallen falls rises dropped increases decreases
+reached reaching levels country nation history recorded before american our united states
+for go goes went get gets gotten did done peak peaked broke broken through cross zero both either while even only anytime
+negative positive official overall nationwide regular unleaded typical january february march april may june july august september
+october november december jan feb mar apr jun jul aug sep sept oct nov dec no nah vs
 above below upwards crossed exceeds beneath a all america american an and any are as at average be been being beyond big bigger biggest by can compared cost costs
 could current currently did do does down drop dropped dropping ever exceed exceeded fall fallen falling fell few fewer
 from gallon dozen pound hour go going gone got great greater grew grow growing grown had has have high higher highest
@@ -178,8 +205,18 @@ def measure_for(text: str, parsed) -> Optional[Tuple[Measure, str]]:
     return None
 
 
+async def _poverty_rows() -> List[Tuple[date, float]]:
+    from evidence.sources import census
+    return [(date(y, 1, 1), v) for y, v in await census.official_poverty_series()]
+
+
+async def _overdose_rows() -> List[Tuple[date, float]]:
+    from evidence.sources import cdc
+    return [(date(y, m, 1), v) for y, m, v in await cdc.overdose_series()]
+
+
 async def _series(m: Measure, since: Optional[date] = None) -> List[Tuple[date, float]]:
-    rows = await derived._rows(m.series)
+    rows = await (m.loader() if m.loader else derived._rows(m.series))
     if m.yoy:
         by = dict(rows)
         rows = [(d, round((v / by[p] - 1) * 100, 1)) for d, v in rows
@@ -220,8 +257,10 @@ def _point(m: Measure, d: date, v: float, shown_rows, *, label: str = "", basis:
     shown = [ex_row(_when(day, m.series.freq) if isinstance(day, date) else day, value, cited=cited)
              for day, value, cited in shown_rows]
     dp = derived._datapoint(m.series, d, v, m.fmt(v), make_excerpt(shown, units=m.series.units, note=note),
-                            metric=m.metrics[0] if m.metrics else f"fred:{m.series.sid}", label=label,
+                            metric=m.metrics[0] if m.metrics else f"fred:{m.series.sid}", label=label or m.series.title,
                             basis=basis or (f"week of {d.isoformat()}" if m.series.freq == "W" else ""))
+    if m.url:
+        dp = replace(dp, source=m.source, source_url=m.url)
     if m.series.freq == "Q" and _when(d, "Q").endswith(f", {d.year}"):     # the day's debt, from Treasury
         dp = replace(dp, source="TREASURY", series_id="debt_to_penny",
                      source_url="https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/debt-to-the-penny",
@@ -260,32 +299,121 @@ def _cap(s: str) -> str:
 
 # ------------------------------------------------------------------ ever, and records
 
-_EVER = re.compile(r"\bever\b|\bnever\b|\bat (?:any|no) (?:point|time)\b|\bin (?:u\.?s\.? |american )?history\b|"
-                   r"\ball[- ]time\b|\bon record\b|\brecord (?:high|low)\b", re.I)
+_EVER = re.compile(r"\bever\b|\bnever\b|\bat (?:any|no) (?:point|time)\b|\ball[- ]time\b|\bon record\b|"
+                   r"\brecord (?:high|low)\b|\bin (?:u\.?s\.? |american |our |the )?(?:nation['’]?s? |country['’]?s? )?history\b|"
+                   r"\bin the history of (?:our|the|this) (?:country|nation|united states)\b", re.I)
+_OF_ALL_TIME = (r"in the history of (?:our|the|this) (?:country|nation|united states)|"
+                r"in (?:u\.?s\.? |american |our |the )?(?:nation['’]?s? |country['’]?s? )?history|at any (?:time|point)|ever recorded|"
+                r"on record|of all time|ever before|ever")
 _NEVER = re.compile(r"\bnever\b|\bnot ever\b|\b(?:has|have)n['’]t ever\b|\bat no (?:point|time)\b", re.I)
 _ABOVE = re.compile(r"\b(?:above|over|more than|higher than|exceed(?:ed|s)?|topped|surpassed|passed|crossed|"
                     r"greater than|upwards of|beyond)\b", re.I)
 _ATLEAST = re.compile(r"\b(?:at least|as high as)\b", re.I)
 _BELOW = re.compile(r"\b(?:below|under|less than|lower than|fewer than|beneath)\b", re.I)
 _ATMOST = re.compile(r"\b(?:as low as|fell to|fallen to|dropped to|down to)\b", re.I)
-_HIGH = re.compile(r"\b(?:highest|biggest|largest|worst)\b|\brecord high\b|\ball[- ]time high\b|"
-                   r"\b(?:been|this) (?:this )?higher\b|\bthis high\b|\bnever been higher\b", re.I)
-_LOW = re.compile(r"\b(?:lowest|smallest|best)\b|\brecord low\b|\ball[- ]time low\b|\bnever been lower\b|"
-                  r"\bthis low\b", re.I)
+_HIGH = re.compile(r"\b(?:highest|biggest|largest|worst|most)\b|\brecord high\b|\ball[- ]time high\b|"
+                   r"\b(?:been|this) (?:this )?higher\b|\bthis high\b|\bnever been higher\b|"
+                   r"\b(?:more|higher)\b[^.;]{0,40}?\bthan (?:at any (?:time|point)|ever)\b", re.I)
+_LOW = re.compile(r"\b(?:lowest|smallest|best|fewest)\b|\brecord low\b|\ball[- ]time low\b|\bnever been lower\b|"
+                  r"\bthis low\b|\b(?:fewer|lower|less)\b[^.;]{0,40}?\bthan (?:at any (?:time|point)|ever)\b", re.I)
+# "Trump inherited the worst inflation in history": the figure when he took office.
+_INHERITED = re.compile(r"\b(?P<who>biden|trump|obama|bush|clinton|reagan)\b(?:\s+(?:has|had))?\s+inherited\b", re.I)
 _SINCE_YEAR = re.compile(r"\bsince\s+((?:19|20)\d\d)\b", re.I)
+
+
+# A stretch of time a claim names: "since 2015", "in the past ten years", "in the
+# 1980s", "during covid", "under Biden". (spans, how it is said, kind)
+_NUMBER_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+                 "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "a": 1, "one": 1}
+_LAST_N = re.compile(r"\b(?:in|over|during|within)\s+the\s+(?:last|past)\s+(?P<n>\d{1,3}|" + "|".join(_NUMBER_WORDS)
+                     + r")?\s*(?P<unit>years?|decades?)\b", re.I)
+_DECADE = re.compile(r"\b(?:in|during|throughout)\s+the\s+(?:(?P<c>19|20)(?P<d>\d)0['’]?s|['’]?(?P<d2>[2-9])0['’]?s)\b",
+                     re.I)
+_PANDEMIC = re.compile(r"\b(?:during|in|throughout)\s+(?:the\s+)?(?:covid(?:[- ]?19)?(?:\s+pandemic)?|pandemic|"
+                       r"coronavirus(?:\s+pandemic)?)\b", re.I)
+_GREAT_RECESSION = re.compile(r"\b(?:during|in)\s+the\s+(?:great recession|(?:2008\s+)?financial crisis)\b", re.I)
+_PRESIDENCY = re.compile(
+    r"\b(?:under|during)\s+(?:president\s+)?(?P<who>biden|trump|obama|bush|clinton|reagan)"
+    r"(?:['’]?s?\s+(?:(?P<nth>first|second)\s+)?(?:term|presidency|administration|time in office|years))?\b", re.I)
+_THIS_CENTURY = re.compile(r"\bthis century\b|\bin the 21st century\b|\bsince the turn of the century\b", re.I)
+
+
+@dataclass
+class Window:
+    spans: List[Tuple[date, Optional[date]]]      # [start, end), end None for "to now"
+    said: str                                     # "since 2015", "under Biden (January 2021 to January 2025)"
+    kind: str                                     # "since" (runs to now) or "stretch"
+    rest: str = ""                                # the claim without it
+
+    def holds(self, d: date) -> bool:
+        return any(a <= d and (b is None or d < b) for a, b in self.spans)
+
+
+def window(text: str) -> Optional[Window]:
+    """The stretch of time a claim limits itself to, or None for all of it."""
+    today = datetime.now(timezone.utc).date()
+
+    def cut(m) -> str:
+        return (text[:m.start()] + " " + text[m.end():]).strip()
+    m = _SINCE_YEAR.search(text)
+    if m:
+        return Window([(date(int(m.group(1)), 1, 1), None)], f"since {m.group(1)}", "since", cut(m))
+    m = _LAST_N.search(text)
+    if m:
+        raw = (m.group("n") or "one").lower()
+        n = (int(raw) if raw.isdigit() else _NUMBER_WORDS[raw]) * (10 if m.group("unit").lower().startswith("decade") else 1)
+        return Window([(date(today.year - n, today.month, 1), None)], f"in the past {n} years", "since", cut(m))
+    m = _THIS_CENTURY.search(text)
+    if m:
+        return Window([(date(2000, 1, 1), None)], "since 2000", "since", cut(m))
+    m = _DECADE.search(text)
+    if m:
+        digit = int(m.group("d") or m.group("d2"))
+        century = int(m.group("c")) if m.group("c") else (20 if digit <= 2 else 19)
+        first = century * 100 + digit * 10
+        return Window([(date(first, 1, 1), date(first + 10, 1, 1))], f"in the {first}s", "stretch", cut(m))
+    m = _PANDEMIC.search(text)
+    if m:
+        return Window([(date(2020, 1, 1), date(2023, 6, 1))],
+                      "during the COVID-19 public health emergency (January 2020 to May 2023)", "stretch", cut(m))
+    m = _GREAT_RECESSION.search(text)
+    if m:
+        return Window([(date(2007, 12, 1), date(2009, 7, 1))],
+                      "during the Great Recession (December 2007 to June 2009)", "stretch", cut(m))
+    m = _PRESIDENCY.search(text)
+    if m:
+        who = m.group("who").lower()
+        terms = list(derived._TERM[who])
+        if m.group("nth") and len(terms) > 1:
+            terms = [terms[0 if m.group("nth").lower() == "first" else 1]]
+        spans = [(date(a, 1, 20), date(b, 1, 20) if b else None) for a, b in terms]
+        said = " and ".join(f"January {a} to January {b}" if b else f"since January {a}" for a, b in terms)
+        return Window(spans, f"under {who.capitalize()} ({said})", "since" if len(spans) == 1 and spans[0][1] is None
+                      else "stretch", cut(m))
+    return None
+
+
+_BELOW_ZERO = re.compile(r"\bnegative\b|\b(?:below|under|less than)\s+zero\b", re.I)
+_ABOVE_ZERO = re.compile(r"\bpositive\b|\b(?:above|over|more than)\s+zero\b", re.I)
 
 
 async def _ever(text: str, parsed) -> Optional[Verdict]:
     if not _EVER.search(text) or re.search(r"\bwill\b|\bwould\b|\bcould\b|\bif\b", text, re.I):
         return None
-    got = measure_for(_SINCE_YEAR.sub(" ", text), replace(parsed, geography=parsed.geography))
+    win = window(text)
+    body = win.rest if win else text
+    took = _INHERITED.search(body)
+    if took:
+        if win is not None:
+            return None
+        body = body[:took.start()] + " " + body[took.end():]
+    got = measure_for(body, parsed)
     if got is None:
         return None
     m, where = got
-    since = _SINCE_YEAR.search(text)
-    if not since and re.search(r"\b(?:19|20)\d\d\b", text):
+    if re.search(r"\b(?:19|20)\d\d\b", body):
         return None            # "the highest ever in 2020": one period, not the whole record
-    rows = await _series(m, date(int(since.group(1)), 1, 1) if since else None)
+    rows = await _series(m)
     if len(rows) < 6:
         return None
     if m.series.sid == "GFDEBTN":       # the quarters stop months back; add today's figure
@@ -295,51 +423,93 @@ async def _ever(text: str, parsed) -> Optional[Verdict]:
         day = date.fromisoformat(today_.observed.record_date)
         if day > rows[-1][0]:
             rows = rows + [(day, today_.quantity.magnitude)]
-    start, unit = _when(rows[0][0], m.series.freq), _UNIT[m.series.freq]
+    begins = rows[0][0]
+    if win is not None:
+        covered = begins <= min(a for a, _ in win.spans)
+        rows = [r for r in rows if win.holds(r[0])]
+        if len(rows) < 2:
+            return None
+        span = win.said
+    else:
+        covered = False
+        span = f"since {_when(begins, m.series.freq)}"
+    unit = _UNIT[m.series.freq]
     never = bool(_NEVER.search(text))
     claimed = parsed.claimed_value
     last_d, last_v = rows[-1]
     shows = m.fmt
-    if claimed is None:
+    zero = None
+    if claimed is None and m.series.family == PERCENT:
+        zero = "<" if _BELOW_ZERO.search(text) else ">" if _ABOVE_ZERO.search(text) else None
+    notes = [] if win is not None else [f"The series read begins in {_when(begins, m.series.freq)}."]
+    if win is not None and win.said.startswith("under "):
+        notes.append("A month is counted under the president in office on its first day.")
+    if claimed is None and zero is None:
         high = bool(_HIGH.search(text))
         if not high and not _LOW.search(text):
             return None
-        if m.series.family == INDEX:
-            return None        # an index is at a record almost every month; that says nothing
+        if m.series.family == INDEX or (win is not None and win.kind != "since"):
+            return None        # an index is at a record almost every month; a record "in the 1980s" is another claim
+        office = ""
+        if took:
+            who = took.group("who").lower()
+            today = datetime.now(timezone.utc).date()
+            first = re.search(r"\bfirst term\b", text, re.I)
+            starts = [a for a, _ in derived._TERM[who] if date(a, 1, 20) <= today]
+            if not starts:
+                return None
+            sworn = date(starts[0] if first else starts[-1], 1, 1)
+            rows = [r for r in rows if r[0] <= sworn]
+            if not rows or (sworn.year - rows[-1][0].year) > 1:
+                return None
+            last_d, last_v = rows[-1]
+            office = f", when {who.capitalize()} took office"
         best_d, best_v = (max if high else min)(rows, key=lambda r: r[1])
         at = (last_v >= best_v) if high else (last_v <= best_v)
         word = "highest" if high else "lowest"
         asserts = not (never and not re.search(r"\bnever been (?:higher|lower)\b", text, re.I))
         right = at if asserts else not at
-        head = (f"{_cap(m.noun)}{where} was {shows(last_v)} {_at(last_d, m.series.freq)}"
-                + (f", the {word} in any {unit} since {start}." if at else
-                   f". The {word} since {start} was {shows(best_v)}, {_at(best_d, m.series.freq)}."))
+        head = (f"{_cap(m.noun)}{where} was {shows(last_v)} {_at(last_d, m.series.freq)}{office}"
+                + (f", the {word} in any {unit} {span}." if at else
+                   f". The {word} {span} was {shows(best_v)}, {_at(best_d, m.series.freq)}."))
+        if at and high and m.grows:
+            # A count that grows with the population sets records most of the time: say how often.
+            recent = rows[-120:]
+            peaks, top = 0, max(v for _, v in rows[:-len(recent)]) if len(rows) > len(recent) else float("-inf")
+            for _, v in recent:
+                if v >= top:
+                    peaks, top = peaks + 1, v
+            notes.insert(0, f"A record here is the usual state: it was at a record in {peaks} of the past "
+                            f"{len(recent)} {unit}s, because the figure rises as the population grows.")
         dp = _point(m, last_d, last_v, [(last_d, shows(last_v), True), (best_d, shows(best_v), False)])
         dp.extra["chart"] = _drawing(m, rows, [(best_d, f"{word} · {shows(best_v)}", "dot"),
                                                (last_d, f"now · {shows(last_v)}", "mark")], where)
-        caveats = [f"The series read begins in {start}."] + ([m.before] if m.before else [])
-        return _answer(SUPPORTED if right else CONTRADICTED, head, dp, f"{word} on record", caveats)
-    want = {PERCENT: PERCENT, USD: USD, JOBS: JOBS}.get(m.series.family)
-    if want is None or claimed.family not in (want, "unknown", "count" if want == JOBS else want):
-        return None
-    x = claimed.magnitude
-    if _ABOVE.search(text):
-        op, phrase = ">", "above"
-    elif _BELOW.search(text):
-        op, phrase = "<", "below"
-    elif _ATLEAST.search(text):
-        op, phrase = ">=", "at or above"
-    elif _ATMOST.search(text):
-        op, phrase = "<=", "at or below"
-    else:                       # "hit 25%", "been $5": reached, from the side it usually sits on
-        middle = sorted(v for _, v in rows)[len(rows) // 2]
-        op, phrase = (">=", "at or above") if x >= middle else ("<=", "at or below")
+        return _answer(SUPPORTED if right else CONTRADICTED, head, dp, f"{word} on record",
+                       notes + ([m.before] if m.before and win is None else []))
+    if zero is not None:
+        x, op, said = 0.0, zero, "below zero" if zero == "<" else "above zero"
+    else:
+        want = {PERCENT: PERCENT, USD: USD, JOBS: JOBS}.get(m.series.family)
+        if want is None or claimed.family not in (want, "unknown", "count" if want == JOBS else want):
+            return None
+        x = claimed.magnitude
+        if _ABOVE.search(text):
+            op, phrase = ">", "above"
+        elif _BELOW.search(text):
+            op, phrase = "<", "below"
+        elif _ATLEAST.search(text):
+            op, phrase = ">=", "at or above"
+        elif _ATMOST.search(text):
+            op, phrase = "<=", "at or below"
+        else:                       # "hit 25%", "been $5": reached, from the side it usually sits on
+            middle = sorted(v for _, v in rows)[len(rows) // 2]
+            op, phrase = (">=", "at or above") if x >= middle else ("<=", "at or below")
+        said = f"{phrase} {humanize(x, m.series.family)}"
     test = {">": lambda v: v > x, "<": lambda v: v < x, ">=": lambda v: v >= x, "<=": lambda v: v <= x}[op]
     hits = [r for r in rows if test(r[1])]
     upward = op.startswith(">")
     ext_d, ext_v = (max if upward else min)(rows, key=lambda r: r[1])
     word = "highest" if upward else "lowest"
-    said = f"{phrase} {humanize(x, m.series.family)}"
     verb = "have" if m.plural else "has"      # "consumer prices have", "unemployment has"
     if hits and m.series.sid == "GFDEBTN" and hits[-1][0] == last_d:
         d, v = hits[-1]
@@ -348,45 +518,127 @@ async def _ever(text: str, parsed) -> Optional[Verdict]:
     elif hits:
         d, v = hits[-1]
         head = (f"{_cap(m.noun)}{where} {verb} been {said} in {len(hits):,} {unit}{'s' if len(hits) != 1 else ''} "
-                f"since {start}, most recently {shows(v)} {_at(d, m.series.freq)}. The {word} was "
+                f"{span}, most recently {shows(v)} {_at(d, m.series.freq)}. The {word} was "
                 f"{shows(ext_v)}, {_at(ext_d, m.series.freq)}.")
         outcome = CONTRADICTED if never else SUPPORTED
     else:
         d, v = ext_d, ext_v
-        head = (f"{_cap(m.noun)}{where} {verb} not been {said} in any {unit} since {start}. The {word} was "
+        head = (f"{_cap(m.noun)}{where} {verb} not been {said} in any {unit} {span}. The {word} was "
                 f"{shows(ext_v)}, {_at(ext_d, m.series.freq)}.")
-        settled = since is not None or ("<" if not upward else ">") in m.complete
+        settled = covered or ("<" if not upward else ">") in m.complete
         outcome = (SUPPORTED if never else CONTRADICTED) if settled else NO_VERDICT
-    caveats = [f"The series read begins in {start}."]
-    if outcome == NO_VERDICT and m.before:
-        head += f" {m.before}"
+        if not settled:
+            head += (f" {m.before}" if m.before and win is None else
+                     f" The series read begins in {_when(begins, m.series.freq)}, after that stretch starts.")
     if m.series.sid == "FEDFUNDS":
-        caveats.append("This is the monthly average of the rate banks charged each other, not one day's target.")
+        notes.append("This is the monthly average of the rate banks charged each other, not one day's target.")
     dp = _point(m, d, v, [(d, shows(v), True), (ext_d, shows(ext_v), False), (last_d, shows(last_v), False)])
-    marks = [(ext_d, f"{word} · {shows(ext_v)}", "dot"), (last_d, f"now · {shows(last_v)}", "mark")]
+    marks = [(ext_d, f"{word} · {shows(ext_v)}", "dot")]
+    if win is None or win.kind == "since":
+        marks.append((last_d, f"now · {shows(last_v)}", "mark"))
     dp.extra["chart"] = _drawing(m, rows, marks, where)
-    return _answer(outcome, head, dp, ("never " if never else "ever ") + said, caveats)
+    return _answer(outcome, head, dp, ("never " if never else "ever ") + said, notes)
+
+
+# ------------------------------------------------------------------ a run of months
+
+_RUN_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+              "eleven": 11, "twelve": 12}
+_RUN_UNIT = r"months?|quarters?|weeks?|years?"
+_STREAK = re.compile(
+    r"\b(?P<dir>declin\w+|fall\w*|fell|dropp\w+|decreas\w+|gone down|down|ris\w+|rose|increas\w+|climb\w+|gone up|up|"
+    r"grow\w*|grew)\b[^.;]{0,25}?\b(?:for\s+)?(?P<n>\d{1,3}|" + "|".join(_RUN_WORDS) + r")\s+"
+    rf"(?:(?:straight|consecutive|successive)\s+(?P<unit>{_RUN_UNIT})|(?P<unit2>{_RUN_UNIT})\s+(?:in\s+a\s+row|straight|running))\b",
+    re.I)
+
+
+async def _streak(text: str, parsed) -> Optional[Verdict]:
+    """"Overdose deaths have declined for 18 straight months": how long the
+    figure has moved one way without a break, counted from the series."""
+    run_ = _STREAK.search(text)
+    if not run_ or re.search(r"\bwill\b|\bnot\b|n['’]t\b|\bnever\b", text, re.I):
+        return None
+    rest = text[:run_.start("n")] + " " + text[run_.end():]
+    win = window(rest)
+    body = win.rest if win else rest
+    got = measure_for(body, replace(parsed, claimed_value=None))
+    if got is None:
+        return None
+    m, where = got
+    unit = (run_.group("unit") or run_.group("unit2")).lower().rstrip("s")
+    if unit != _UNIT[m.series.freq] or m.series.family == INDEX:
+        return None
+    rows = await _series(m)
+    if len(rows) < 6:
+        return None
+    raw = run_.group("n").lower()
+    n = int(raw) if raw.isdigit() else _RUN_WORDS[raw]
+    down = bool(re.match(r"declin|fall|fell|dropp|decreas|gone down|down", run_.group("dir"), re.I))
+    shows = m.fmt
+    moved = (lambda a, b: b < a) if down else (lambda a, b: b > a)
+    length = 0
+    while length < len(rows) - 1 and moved(rows[-2 - length][1], rows[-1 - length][1]):
+        length += 1
+    last_d, last_v = rows[-1]
+    freq = m.series.freq
+    verb = "fallen" if down else "risen"
+    caveats = []
+    if length == 0:
+        prev_d, prev_v = rows[-2]
+        head = (f"{_cap(m.noun)}{where} {'rose' if last_v > prev_v else 'fell' if last_v < prev_v else 'did not move'} "
+                f"in the latest {unit}: {shows(prev_v)} {_at(prev_d, freq)}, {shows(last_v)} {_at(last_d, freq)}.")
+        counted = 0
+    else:
+        start_d, start_v = rows[-1 - length]
+        head = (f"{_cap(m.noun)}{where} {'have' if m.plural or m.noun.endswith('s') else 'has'} {verb} for {length} "
+                f"straight {unit}{'s' if length != 1 else ''}: from {shows(start_v)} {_at(start_d, freq)} to "
+                f"{shows(last_v)} {_at(last_d, freq)}.")
+        counted = length
+        if win is not None:
+            counted = sum(1 for d, _ in rows[-length:] if win.holds(d))
+            if counted < length:
+                head += f" {counted} of those {unit}s were {win.said}; the run began before that."
+    if m.loader is _OVERDOSE:
+        caveats.append("Each figure covers the 12 months ending that month and is provisional, so the newest ones "
+                       "still change and mostly count deaths from earlier months.")
+    dp = _point(m, last_d, last_v, [(rows[-1 - length][0], shows(rows[-1 - length][1]), False),
+                                    (last_d, shows(last_v), True)])
+    dp.extra["chart"] = _drawing(m, rows[-max(36, length + 12):],
+                                 [(rows[-1 - length][0], f"run began \u00b7 {shows(rows[-1 - length][1])}", "dot"),
+                                  (last_d, f"now \u00b7 {shows(last_v)}", "mark")], where)
+    outcome = SUPPORTED if counted >= n else CONTRADICTED
+    if length >= n > counted:
+        outcome = MISLEADING        # the run is that long, but not all of it falls in the stretch claimed
+    return _answer(outcome, head, dp, f"{verb} for {n} straight {unit}s", caveats)
 
 
 # ------------------------------------------------------------------ against an earlier time
 
 _UP_WORDS = r"higher|more expensive|pricier|bigger|more|up|risen|rose|increased|gone up|grown|climbed|rising"
 _DOWN_WORDS = r"lower|cheaper|less expensive|smaller|less|fewer|down|fallen|fell|decreased|dropped|gone down|shrunk"
+_THEN = (rf"(?:{derived._MONTH_RE})\s*,?\s*(?:19|20)\d\d|(?:19|20)\d\d|last year|a year ago|one year ago|"
+         r"this time last year|12 months ago")
 _VERSUS_TIME = re.compile(
     rf"\b(?P<dir>{_UP_WORDS}|{_DOWN_WORDS})\b[^.;]{{0,30}}?\b(?P<link>than|since|from|compared (?:to|with)|vs\.?)\s+"
     r"(?:(?:it|they)\s+(?:was|were|did)\s+)?(?:(?:back\s+)?in\s+)?(?:the\s+(?:start|beginning)\s+of\s+)?"
-    r"(?P<when>(?:19|20)\d\d|last year|a year ago|one year ago|this time last year|12 months ago)\b", re.I)
+    rf"(?P<when>{_THEN})\b", re.I)
+# "Gas now vs the June 2022 peak, cheaper or no?": the comparison first, the direction after or not at all.
+_VERSUS_NOW = re.compile(
+    r"\b(?:now|today|currently|these days)\b[^.;]{0,12}?\b(?:vs\.?|versus|compared (?:to|with)|against)\s+"
+    rf"(?:(?:the|its|their)\s+)?(?P<when>{_THEN})\b", re.I)
+_DIRECTION = re.compile(rf"\b(?:{_UP_WORDS}|{_DOWN_WORDS})\b", re.I)
 # "Is the debt going up": no earlier time named, so a year ago.
 _DEBT_MOVING = re.compile(r"\bdebt\b[^.;]{0,20}?\b(?P<dir>going up|rising|increasing|growing|climbing|going down|"
                           r"falling|shrinking|decreasing|dropping|coming down)\b", re.I)
 
 
 async def _compare_time(text: str, parsed) -> Optional[Verdict]:
-    if parsed.claimed_value is not None or re.search(r"\bwill\b|\bnot\b|n['’]t\b|\bno (?:higher|lower)\b", text, re.I):
+    if re.search(r"\bwill\b|\bnot\b|n['’]t\b|\bno (?:higher|lower)\b", text, re.I):
         return None
     m_ = _VERSUS_TIME.search(text)
-    moving = None if m_ else _DEBT_MOVING.search(text)
-    if not m_ and not moving:
+    now_ = None if m_ else _VERSUS_NOW.search(text)
+    moving = None if (m_ or now_) else _DEBT_MOVING.search(text)
+    if not m_ and not now_ and not moving:
         return None
     got = measure_for(text, parsed)
     if got is None:
@@ -394,20 +646,43 @@ async def _compare_time(text: str, parsed) -> Optional[Verdict]:
     m, where = got
     if m.series.sid == "A191RL1A225NBEA":
         return None
+    asked = True                    # a direction is claimed; False: only the two figures are asked for
     if m_:
         word, link, when = m_.group("dir").lower(), m_.group("link").lower(), m_.group("when").lower()
+    elif now_:
+        said = _DIRECTION.search(text)
+        word, link, when = (said.group(0).lower() if said else "higher"), "than", now_.group("when").lower()
+        asked = said is not None
     else:
         word, link, when = moving.group("dir").lower(), "than", "a year ago"
+    named = derived._MONTH_YEAR_RE.fullmatch(when)      # "march 2025"
+    month = date(int(named.group(2)), derived._month_of(named.group(1)), 1) if named else None
+    if parsed.claimed_value is not None and month is None:
+        return None                 # a figure is claimed: the ordinary check reads it
+    # "Rose in 2023 compared to 2022" sets one past year against another, not now against then.
+    its_year = {when} if when.isdigit() else {str(month.year)} if month else set()
+    if set(re.findall(r"\b(?:19|20)\d\d\b", text)) - its_year:
+        return None
     up = bool(re.fullmatch(_UP_WORDS + r"|going up|increasing|growing|climbing", word))
     if m.series.sid == "GFDEBTN":
-        return await _compare_debt(m, up, link, when)
+        return await _compare_debt(m, up, link, when) if asked and parsed.claimed_value is None else None
     rows = await _series(m)
     if len(rows) < 14:
         return None
     now_d, now_v = rows[-1]
     freq = m.series.freq
     other = None
-    if when.isdigit():
+    if month is not None:
+        mine = [r for r in rows if (r[0].year, r[0].month) == (month.year, month.month)] if freq in ("M", "W") else \
+            [r for r in rows if r[0].year == month.year and (r[0].month - 1) // 3 == (month.month - 1) // 3]
+        if not mine or month >= date(now_d.year, now_d.month, 1):
+            return None
+        base_d, base_v = mine[0][0], sum(v for _, v in mine) / len(mine)
+        base_label = f"in {derived._when(month, 'M')}"
+        said_then = parsed.claimed_value
+        if said_then is not None and abs(said_then.magnitude - base_v) > max(abs(base_v) * 0.015, 0.006):
+            return None             # the figure it gives for that month is not the published one: leave it
+    elif when.isdigit():
         year = int(when)
         if year >= now_d.year:
             return None
@@ -474,12 +749,134 @@ async def _compare_time(text: str, parsed) -> Optional[Verdict]:
                 f"{shows(base_v)} {base_label} and {shows(other[1])} on average in {when}.")
     dp = _point(m, now_d, now_v, [(base_label if when.isdigit() else base_d, shows(base_v), False),
                                   (now_d, shows(now_v), True)])
+    if not asked:
+        other = other or (base_d, base_v)       # nothing claimed: the two figures are the answer
     first = date(base_d.year - 1, base_d.month, 1)
     dp.extra["chart"] = _drawing(m, [r for r in rows if r[0] >= first],
                                  [(base_d, f"then · {shows(dict(rows)[base_d])}", "dot"),
                                   (now_d, f"now · {shows(now_v)}", "mark")], where)
     outcome = NO_VERDICT if other is not None else SUPPORTED if right else CONTRADICTED
     return _answer(outcome, head, dp, f"{'higher' if up else 'lower'} than {when}", caveats)
+
+
+# ------------------------------------------------------------------ one year against another
+
+_ROSE = r"rose|risen|rise|increased|increase|went up|gone up|grew|grown|climbed|jumped|higher|up"
+_FELL = r"fell|fallen|fall|decreased|decrease|went down|gone down|dropped|drop|declined|decline|shrank|lower|down"
+_YEAR = r"(?:19|20)\d\d"
+_YEAR_PAIR = re.compile(
+    rf"\bin\s+(?P<y2>{_YEAR})\s*,?\s+(?:compared (?:to|with)|from|vs\.?|versus|over|than(?:\s+in)?|relative to)\s+"
+    rf"(?:in\s+)?(?P<y1>{_YEAR})\b|\bfrom\s+(?P<a1>{_YEAR})\s+to\s+(?P<a2>{_YEAR})\b"
+    rf"|\bbetween\s+(?P<b1>{_YEAR})\s+and\s+(?P<b2>{_YEAR})\b", re.I)
+_ONE_YEAR = re.compile(rf"\bin\s+(?P<y>{_YEAR})\b", re.I)
+_MOVED = re.compile(rf"\b(?:(?P<up>{_ROSE})|(?P<down>{_FELL}))\b", re.I)
+_MOVED_VERB = re.compile(r"\b(?:rose|risen|increased|went up|gone up|grew|grown|climbed|jumped|fell|fallen|decreased|"
+                         r"went down|gone down|dropped|declined|shrank)\b", re.I)
+# Measures that already are a change: "growth rose" is not "the economy grew".
+_ALREADY_A_CHANGE = ("real_gdp_growth", "jobs_added", "wage_growth")
+
+
+async def _year_change(text: str, parsed) -> Optional[Verdict]:
+    """"Median household income rose in 2023 compared to 2022": the two years'
+    published figures. A dollar figure is also compared after inflation, and
+    when the two readings disagree there is no verdict, only both."""
+    spec = parsed.metric
+    if spec is None or parsed.claimed_value is not None or spec.metric in _ALREADY_A_CHANGE:
+        return None
+    # The direction is read from the claim's own words, never from the measure's name
+    # ("bachelor's degree or higher").
+    bare = text
+    for phrase in sorted(spec.phrases, key=len, reverse=True):
+        bare = re.sub(re.escape(phrase), " ", bare, flags=re.I)
+    moved = _MOVED.search(bare)
+    pair = _YEAR_PAIR.search(text)
+    if not moved or re.search(r"\bnot\b|n['’]t\b|\bnever\b|\bfaster\b|\bslower\b|\bmore than\b|\bless than\b", text, re.I):
+        return None
+    if pair:
+        y1, y2 = (int(pair.group(a) or 0) or None for a in ("y1", "y2"))
+        y1 = y1 or int(pair.group("a1") or pair.group("b1"))
+        y2 = y2 or int(pair.group("a2") or pair.group("b2"))
+    else:
+        one = _ONE_YEAR.findall(text)
+        # "Poverty fell in 2023" against the year before: only where the figure is yearly.
+        # A monthly figure "rose in 2023" may mean over the year or on average; the two can differ.
+        if len(one) != 1 or spec.source != "CENSUS" or not _MOVED_VERB.search(bare):
+            return None             # "higher in 2023" alone states no change
+        y2 = int(one[0]); y1 = y2 - 1
+    if y1 >= y2 or len(set(re.findall(_YEAR, text))) > 2:
+        return None
+    if re.search(r"\d", re.sub(_YEAR, " ", text)):
+        return None
+    if spec.bls_kind == "cpi_yoy" and not re.search(r"\binflation\b", text, re.I):
+        return None                 # "prices fell" is not "inflation fell"
+    geo = parsed.geography
+    place = [re.escape(geo.name.lower())] if geo is not None and geo.level == "state" else []
+    phrases = [re.escape(x) for x in sorted(spec.phrases, key=len, reverse=True)]
+    if _words_left(text, *phrases, *place, r"compared|relative|versus|year|years|real|inflation[- ]adjusted|adjusted|"
+                                           r"nominal|terms"):
+        return None
+    from services.verify_v2 import fetch_structured
+    dps = []
+    for y in (y1, y2):
+        got = await fetch_structured(replace(parsed, year=y, month=None, quarter=None, present=False,
+                                             structured_blocker="", all_years=[y]))
+        if not got or got[0].observed.year != y:
+            return None
+        dps.append(got[0])
+    a, b = (d.quantity.magnitude for d in dps)
+    shown = [d.display_value() for d in dps]
+    up = bool(moved.group("up"))
+    within = None
+    if spec.source == "BLS":
+        # A monthly figure also moved within the years: December against December.
+        ends = []
+        for y in (y1, y2):
+            got = await fetch_structured(replace(parsed, year=y, month=12, quarter=None, present=False,
+                                                 structured_blocker="", all_years=[y]))
+            if not got or got[0].observed.month != 12:
+                return None
+            ends.append(got[0])
+        within = ends
+    rose, fell = b > a and shown[0] != shown[1], b < a and shown[0] != shown[1]
+    label = spec.label.split(" (")[0]
+    where = f" in {geo.name}" if place else ""
+    how = "rose" if rose else "fell" if fell else "was unchanged"
+    head = f"{label}{where} {how} from {shown[0]} in {y1} to {shown[1]} in {y2}"
+    dollars = spec.family == USD and a
+    head += f" ({(b / a - 1) * 100:+.1f}%)." if dollars else "."
+    outcome = SUPPORTED if (rose if up else fell) else CONTRADICTED
+    caveats = []
+    if dollars:
+        prices = await derived._rows(derived.CPI_SA, date(y1, 1, 1), date(y2, 12, 31))
+        p1 = [v for d, v in prices if d.year == y1]
+        p2 = [v for d, v in prices if d.year == y2]
+        if len(p1) == 12 and len(p2) == 12:
+            inflation = (sum(p2) / sum(p1) - 1) * 100
+            real = ((b / a) / (sum(p2) / sum(p1)) - 1) * 100
+            flat = abs(real) < 0.5
+            head += (f" Consumer prices rose {inflation:.1f}% over the same time, so after inflation it "
+                     + ("was about flat." if flat else f"{'rose' if real > 0 else 'fell'} {abs(real):.1f}%."))
+            wants_real = bool(re.search(r"\breal\b|inflation[- ]adjusted|after inflation", text, re.I))
+            if wants_real:
+                outcome = NO_VERDICT if flat else SUPPORTED if (real > 0) == up else CONTRADICTED
+            elif not flat and (real > 0) != (b > a):
+                outcome = NO_VERDICT
+            if outcome == NO_VERDICT:
+                caveats.append("In dollars and after inflation the answer differs, so there is no verdict: "
+                               "both readings are given.")
+            caveats.append("Inflation here is the CPI-U; the agency's own inflation-adjusted series can differ slightly.")
+    if within is not None:
+        e1, e2 = (d.quantity.magnitude for d in within)
+        s1, s2 = (d.display_value() for d in within)
+        end_rose, end_fell = e2 > e1 and s1 != s2, e2 < e1 and s1 != s2
+        head += f" December to December it went from {s1} to {s2}."
+        if (end_rose, end_fell) != (rose, fell):
+            outcome = NO_VERDICT
+            caveats.append("The yearly averages and the December figures move differently, so there is no "
+                           "verdict: both readings are given.")
+    out = _answer(outcome, head, dps[1], f"{'rose' if up else 'fell'} from {y1} to {y2}", caveats)
+    out.evidence = [dps[1], dps[0]]
+    return out
 
 
 async def _compare_debt(m: Measure, up: bool, link: str, when: str) -> Optional[Verdict]:
@@ -708,11 +1105,12 @@ def asks(text: str) -> bool:
     never by one figure for one place or period."""
     t = " ".join((text or "").split())
     return bool(_JOBS_COUNT.search(t) or two_states(t) or _FED_MOVING.search(t) or _EVER.search(t)
-                or _VERSUS_TIME.search(t) or _DEBT_MOVING.search(t))
+                or _VERSUS_TIME.search(t) or _VERSUS_NOW.search(t) or _DEBT_MOVING.search(t) or _STREAK.search(t)
+                or (_YEAR_PAIR.search(t) and _MOVED.search(t)))
 
 
 async def check(text: str, parsed) -> Optional[Verdict]:
-    for step in (_two_places, _jobs_count, _fed, _ever, _compare_time):
+    for step in (_two_places, _jobs_count, _fed, _streak, _ever, _compare_time, _year_change):
         try:
             v = await step(text, parsed)
         except Exception:  # noqa: BLE001 — never block the normal pipeline

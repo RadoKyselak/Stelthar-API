@@ -9,7 +9,7 @@ their author thought to ask. This generates the questions from the data:
      ways whose answer follows from the figure:
 
         the figure itself            Supported
-        the figure x 1.4             Contradicted
+        the figure x 1.4             Contradicted      (and "around" it: still Contradicted)
         "more than" 0.8x / 1.3x      Supported / Contradicted
         "less than" 1.3x / 0.8x      Supported / Contradicted
         "was not" the figure         Contradicted      (and "was not" 1.4x: Supported)
@@ -248,6 +248,10 @@ def cases_for(c: Cell) -> List[Case]:
     be = _be(c.phrase)
     base = f"The {c.phrase}{pl} {be}"
     add(f"{base} {w} {c.period}.", C, "wrong")
+    # A hedge is not a licence: "around" the wrong figure is still the wrong figure.
+    # ("Unemployment was around 5 percent" for 3.6% came back Supported until 2026-12-01.)
+    for hedge in ("about", "around"):
+        add(f"{base} {hedge} {w} {c.period}.", C, "hedged_wrong", hedge)
     add(f"{base} more than {lo_s} {c.period}.", S, "over_low")
     add(f"{base} more than {hi_s} {c.period}.", C, "over_high")
     add(f"{base} less than {hi_s} {c.period}.", S, "under_high")
