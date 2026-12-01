@@ -161,6 +161,9 @@ _STATIC_TYPES = {
     "app.js": "text/javascript; charset=utf-8",
     "result-view.js": "text/javascript; charset=utf-8",
     "site.css": "text/css; charset=utf-8",
+    # Drops the query from the address before a page view is counted. It was
+    # missing here, so the page asked for it and got a 404.
+    "insights.js": "text/javascript; charset=utf-8",
     "logo.png": "image/png",
     "favicon.png": "image/png",
     "og.png": "image/png",
@@ -326,12 +329,14 @@ async def verify_v2_endpoint(req: VerifyRequest, request: Request) -> Dict[str, 
     if not claim:
         raise HTTPException(status_code=400, detail="Claim cannot be empty.")
 
-    from evidence import fact_checks
+    from evidence import ai_search, fact_checks
+    ai_search.FRESH.set(bool(req.fresh))
     related = fact_checks.start(claim)
     result = await verify_v2(claim, client_ip=_client_ip(request))
     result.fact_checks = await fact_checks.finish(related)
     out = to_response_dict(result)
     await _usage.count("claim")
+    await _usage.count_where(request)
     await _usage.count_verdicts([out["display"]["verdict"]["key"]])
     logger.info(
         "v2 verification complete",
@@ -391,6 +396,7 @@ async def verify(req: VerifyRequest, request: Request) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail="Claim cannot be empty.")
     result = await verify_compat.verify(claim, client_ip=_client_ip(request))
     await _usage.count("claim")
+    await _usage.count_where(request)
     await _usage.count_verdicts([((result.get("display") or {}).get("verdict") or {}).get("key", "no-verdict")])
     logger.info(
         "verification complete",

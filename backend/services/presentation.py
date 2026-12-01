@@ -166,6 +166,9 @@ def _note(p: Dict[str, Any]) -> str:
     official, claim = p.get("official") or "", p.get("claim") or ""
     if not claim:
         return ""
+    if comparator == "not equal":
+        # "3.6% is not 5%." / the denied figure is the official one.
+        return f"{official} is {claim}." if verdict == V.SUPPORTED else f"The official figure is {official}."
     if comparator != "equals":
         # "$6.75 trillion is not more than $7 trillion."
         return f"{official} is {'' if verdict == V.SUPPORTED else 'not '}{claim}."
@@ -188,7 +191,9 @@ def _relation(p: Dict[str, Any]) -> str:
     if p.get("comparator") != "equals":
         return "meets" if p.get("verdict") == V.SUPPORTED else "fails"
     if not p.get("gap"):
-        return "exact"
+        # No gap was worked out: only a supported claim can be called a match.
+        # A contradicted one without a gap reads "The claim says X." beside the figure.
+        return "exact" if p.get("verdict") == V.SUPPORTED else ""
     return "within" if p.get("verdict") == V.SUPPORTED else "off"
 
 

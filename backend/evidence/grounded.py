@@ -168,6 +168,20 @@ Rules:
 - Report what the source actually says, including the period it covers. If the
   claim names a year and the best source covers a different period, say so in
   PERIOD and treat that as a mismatch rather than a match.
+- A figure "in 2025" with no month is the figure for the whole year as the
+  publisher states it: the annual average, the full-year total, or the change
+  over the year. Search for that. One month's figure (December's rate) is a
+  different period: never set CONTRADICTED from it. If no figure for the whole
+  year can be found, set VERDICT to NO_EVIDENCE.
+- A claim about a contract, grant, order, award or budget line is checked against
+  that same record: the same parties, the date it was signed and the period it
+  covers. Last year's order, or one that ended when the claim's began, is a
+  different record. Find the right one or set VERDICT to NO_EVIDENCE; never
+  compare the claim with another record's figure.
+- Compare like with like. A ceiling or potential value ("worth up to", "could
+  reach", "maximum", "all options") is not money obligated, spent or paid, and a
+  budget request is not an appropriation. Use the source's figure of the same
+  kind, and name the kind in OFFICIAL_VALUE.
 - If the claim is not empirically checkable (opinion, prediction, value judgement),
   set VERDICT to NOT_EMPIRICAL.
 - If reliable sources cover the claim's subject but none supports its specific
@@ -182,8 +196,8 @@ Rules:
 - If the claim matches an official figure as it was first published, and the
   agency has since revised it, answer SUPPORTED and say in EXPLANATION what the
   figure was revised to. A revision is not the claimant's error.
-- If the claim's figure is close to the official one but not equal at the
-  precision it was written - off by one step in its last digit, such as 4.1%
+- If the claim's figure is close to the official one (the same measure in the
+  same record) but not equal at the precision it was written - off by one step in its last digit, such as 4.1%
   against an official 4.0%, and within 5% of it - set VERDICT to MOSTLY_ACCURATE.
   A figure that is off by more than that is CONTRADICTED.
 - A claim can be numerically accurate yet misleading through a cherry-picked
@@ -203,6 +217,42 @@ PERIOD: the period the figure covers, or NONE
 SOURCE_ORG: the organisation that published it, or NONE
 SOURCE_URL: the exact URL, copied from your search results, of the single page the figure or finding comes from, or NONE
 EXPLANATION: two sentences comparing the claim to what the source says"""
+
+
+def build_question_prompt(question: str) -> str:
+    """A question someone typed ("how many senators voted for the bill?"),
+    answered from what an official body publishes, in the same fields as a
+    claim so the same checks apply to the answer."""
+    return f"""You are a research assistant for a service that answers questions from
+official records. Search for the answer to the question below, then answer in the
+exact format given.
+
+Rules:
+- Only answer questions about facts or figures that a government, legislature,
+  court, agency, statistics office or other official public body publishes or
+  records: statistics, votes, laws, rulings, office-holders, budgets, contracts,
+  official programs. Use that body's own page (congress.gov, senate.gov, an
+  agency site) and put its name in your search query.
+- Only if no official page has it, rely on a professional fact-checker, a
+  research institute or a major news outlet.
+- A question that is not about such facts (advice, opinion, a prediction, a
+  request to write, translate or explain something) gets VERDICT NOT_EMPIRICAL,
+  with no search.
+- "Latest", "current" or "most recent" means the newest the sources show; give
+  its date in PERIOD.
+- If the search finds no reliable page that answers it, set VERDICT to
+  NO_EVIDENCE. Do not answer from memory and do not guess a number.
+
+QUESTION: '''{question}'''
+
+Answer in exactly this format, one field per line, nothing before or after:
+
+VERDICT: SUPPORTED (a reliable page in the results answers it) | NO_EVIDENCE | NOT_EMPIRICAL
+OFFICIAL_VALUE: the answer itself, at most 10 words, e.g. "52 yeas, 47 nays", or NONE
+PERIOD: the date or period the answer is for, or NONE
+SOURCE_ORG: the organisation that published it, or NONE
+SOURCE_URL: the exact URL, copied from your search results, of the page the answer comes from, or NONE
+EXPLANATION: two sentences: the answer in context, and what it is based on"""
 
 
 _FIELD_RE = {

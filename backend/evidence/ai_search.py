@@ -11,6 +11,7 @@ free check has passed:
      per-client cap)                  -> no call
   5. One capped provider call
 """
+import contextvars
 import hashlib
 import json
 import re
@@ -24,7 +25,17 @@ from evidence.grounded import Citation, GroundedAnswer, GroundedSegment
 from evidence.grounded import ground_claim as gemini_ground_claim
 from utils import spend_guard
 
-_CACHE_TTL = 24 * 3600
+# An answer about the present is kept for hours, not a day: new records
+# appear (a new contract, a new release) and an answer from before them is
+# wrong after.
+_CACHE_TTL = 6 * 3600
+# Close calls (Mostly accurate, Misleading, Can't verify) are where a wrong
+# answer is most likely; reused for an hour at most, and never from disk.
+_CLOSE_CALL_TTL = 3600
+_FIRM = ("SUPPORTED", "CONTRADICTED", "NOT_EMPIRICAL")
+# True for a request that asked for a fresh check ("Check again"): the cache
+# is not read, and the new answer replaces the stored one.
+FRESH: contextvars.ContextVar = contextvars.ContextVar("ai_search_fresh", default=False)
 _MAX_WORDS = 60
 _DIGIT_RE = re.compile(r"\d")
 _WORD_RE = re.compile(r"[A-Za-z]{2,}")
@@ -36,6 +47,18 @@ _OPINION_RE = re.compile(
     r"stupid|dumb|evil|disgrace(?:ful)?|disaster|i think|i believe|i feel|in my (?:opinion|view)|"
     r"favou?rite|tastes?|delicious|boring|exciting|corrupt|incompetent|genius|"
     r"the (?:only|real) (?:reason|problem))\b", re.I)
+# A bare value judgement as the whole point of the sentence: "Taxes are bad.",
+# "The tax code is too complicated." Only when the sentence ends on it:
+# "Cigarettes are bad for your health" goes on to a checkable claim.
+_VERDICT_WORDS = (r"bad|good|great|fine|okay|ok|wrong|right|fair|unfair|unjust|immoral|important|unimportant|"
+                  r"necessary|unnecessary|useless|pointless|ridiculous|crazy|insane|absurd|broken|failing|"
+                  r"a (?:joke|mess|scam|sham|failure|success|problem|mistake|good thing|bad thing|good idea|bad idea)|"
+                  r"too (?:high|low|much|little|big|small|complicated|expensive|harsh|lenient|weak|strong)|"
+                  r"not (?:good|fair|right|okay|ok|enough|working)")
+_BARE_VERDICT_RE = re.compile(
+    r"\b(?:is|are|was|were|has been|have been|seems?|feels?|looks?)\s+"
+    r"(?:(?:very|so|really|just|simply|always|never|still|all|pretty|quite|totally|completely|way)\s+)*"
+    r"(?:" + _VERDICT_WORDS + r")\s*[.!]*\s*$", re.I)
 # "Is the unemployment rate 4%?" asks about a statement, and is checked as one.
 _YES_NO_RE = re.compile(r"^\s*(?:is|are|was|were|did|does|do|has|have|had|can|could|will|"
                         r"would|should|isn't|aren't|wasn't|weren't|didn't|doesn't|don't|"
@@ -54,9 +77,19 @@ _INSTRUCTION_RE = re.compile(
 )
 
 
-def gate(claim: str, names_a_metric: bool) -> Optional[str]:
-    """Why this claim must not reach the paid tier, or None if it may."""
+def gate(claim: str, names_a_metric: bool, question: bool = False) -> Optional[str]:
+    """Why this claim must not reach the paid tier, or None if it may. A
+    `question` (an explicit "find", answered from official pages) may end in
+    a question mark; an instruction is still refused."""
     text = (claim or "").strip()
+    if question:
+        if len(text) > 300 or len(text.split()) > 40:
+            return "The question is too long. Ask one short question about an official record or figure."
+        if _INSTRUCTION_RE.search(text):
+            return "That reads as an instruction. Ask a question about an official record or figure."
+        if len(_WORD_RE.findall(text)) < 3:
+            return "That is too short to search for."
+        return None
     if len(text) > config.AI_MAX_CLAIM_CHARS:
         return (f"The claim is too long to check ({len(text)} characters; the limit is "
                 f"{config.AI_MAX_CLAIM_CHARS}). Highlight a single sentence with one figure.")
@@ -71,7 +104,7 @@ def gate(claim: str, names_a_metric: bool) -> Optional[str]:
     if not _DIGIT_RE.search(text) and not names_a_metric:
         if len(_WORD_RE.findall(text)) < 3:
             return "That is too short to be a claim that can be checked."
-        if _OPINION_RE.search(text):
+        if _OPINION_RE.search(text) or _BARE_VERDICT_RE.search(text):
             return ("That reads as an opinion, with no figure or fact that can be checked "
                     "against published data.")
     return None
@@ -101,9 +134,20 @@ def ttl_for(claim: str) -> int:
     return _CACHE_TTL
 
 
+def _prompt_version() -> str:
+    """A fingerprint of the instructions the search model is given. An answer
+    is only reused under the rules that produced it: a hand-bumped version tag
+    was forgotten, and with a shared store a stale answer outlives deploys."""
+    from evidence import claude_search
+    from evidence.grounded import _build_prompt
+    from evidence.grounded import build_question_prompt
+    text = claude_search._SYSTEM + _build_prompt("<claim></claim>", "") + build_question_prompt("")
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
 def _cache_key(claim: str, hint: str) -> str:
-    # Bumped when the prompt changes: "v4": a second search for a reliable page.
-    return hashlib.sha256(f"v5|{config.AI_SEARCH_PROVIDER}|{normalise(claim)}|{hint}".encode()).hexdigest()
+    return hashlib.sha256(
+        f"{_prompt_version()}|{config.AI_SEARCH_PROVIDER}|{normalise(claim)}|{hint}".encode()).hexdigest()
 
 
 def _from_dict(d: dict) -> GroundedAnswer:
@@ -126,28 +170,43 @@ async def _cache_get(key: str, ttl: int = _CACHE_TTL) -> Optional[GroundedAnswer
     return None
 
 
+def keep_for(g: GroundedAnswer, ttl: int) -> int:
+    """How long an answer may be reused. A firm verdict resting on an official
+    or reliable page keeps the claim's usual time; anything else an hour."""
+    from evidence import source_quality as sq
+    firm = g.verdict in _FIRM and (g.verdict == "NOT_EMPIRICAL" or g.source_tier in (sq.OFFICIAL, sq.RELIABLE))
+    return ttl if firm else min(ttl, _CLOSE_CALL_TTL)
+
+
 async def _cache_put(key: str, g: GroundedAnswer, ttl: int = _CACHE_TTL) -> None:
     data = asdict(g)
+    kept = keep_for(g, ttl)
     try:
-        await spend_guard.get_store().set_str(f"ai:answer:{key}", json.dumps(data), ttl)
+        await spend_guard.get_store().set_str(f"ai:answer:{key}", json.dumps(data), kept)
     except Exception as e:
         logger.debug("AI answer cache write (shared) failed: %s", e)
-    disk_cache.write("ai_answers", key, data)
+    if kept == ttl:
+        # The disk copy is read back by age against the claim's usual time,
+        # so only firm answers go there.
+        disk_cache.write("ai_answers", key, data)
 
 
 async def search(claim: str, hint: str = "", *, client_ip: Optional[str] = None,
                  names_a_metric: bool = False,
-                 leads: Optional[list] = None) -> GroundedAnswer:
+                 leads: Optional[list] = None, question: bool = False) -> GroundedAnswer:
     provider = config.AI_SEARCH_PROVIDER
     if provider not in ("claude", "gemini"):
         return GroundedAnswer(ok=False, error="Web search is turned off.", model_calls=0, skipped=True)
 
-    why_not = gate(claim, names_a_metric)
+    if question and provider != "claude":
+        return GroundedAnswer(ok=False, error="Questions are answered by the Claude search only.",
+                              model_calls=0, skipped=True)
+    why_not = gate(claim, names_a_metric, question)
     if why_not:
         return GroundedAnswer(ok=False, error=why_not, model_calls=0, skipped=True)
 
-    key, ttl = _cache_key(claim, hint), ttl_for(claim)
-    hit = await _cache_get(key, ttl)
+    key, ttl = _cache_key(claim, "question" if question else hint), ttl_for(claim)
+    hit = None if FRESH.get() else await _cache_get(key, ttl)
     if hit is not None:
         return hit
 
@@ -159,7 +218,8 @@ async def search(claim: str, hint: str = "", *, client_ip: Optional[str] = None,
 
     if provider == "claude":
         from evidence import claude_search
-        g = await claude_search.ground_claim(claim, context_hint=hint, known_pages=leads or [])
+        g = await claude_search.ground_claim(claim, context_hint=hint, known_pages=leads or [],
+                                             question=question)
     else:
         g = await gemini_ground_claim(claim, context_hint=hint)
 

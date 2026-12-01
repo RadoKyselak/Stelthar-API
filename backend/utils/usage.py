@@ -19,6 +19,17 @@ names a kind of check and nothing about it:
     mcp:<tool>       an assistant's tool call
     ai_calls, ai_spend_micro   paid model calls and their cost in millionths of a dollar
 
+Each check is also counted by where it came from, as a country and a kind of
+client, so traffic from one place can be told apart as people or scripts:
+
+    where:<CC>:extension   from the Chrome extension (its Origin is chrome-extension://)
+    where:<CC>:browser     from a web browser (the web app, a shared page)
+    where:<CC>:other       anything else: a script, a scraper, an assistant's tool call
+
+The country is the two letters Vercel's edge derives from the address
+(x-vercel-ip-country); the address itself is never read here. A VPN user is
+counted where the VPN exits, so a country's share can be a VPN's, not its people's.
+
 No claim's text, no address, no visitor is recorded. Counting never fails a
 request: a store that cannot be reached loses the count, not the answer.
 
@@ -26,6 +37,7 @@ The counts are reliable only with the shared store (Upstash Redis, through
 UPSTASH_REDIS_REST_URL/TOKEN or Vercel's KV_REST_API_URL/TOKEN). Without it
 each instance counts alone and forgets when it stops; the report says so.
 """
+import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Dict, Iterable, List
 
@@ -62,6 +74,50 @@ async def count_verdicts(keys: Iterable[str]) -> None:
         tally[k] = tally.get(k, 0) + 1
     for k, n in tally.items():
         await count(f"verdict:{k}", n)
+
+
+_CC = re.compile(r"^[A-Z]{2}$")
+
+
+def where(request) -> str:
+    """"RO:extension": the caller's country and kind of client, nothing else."""
+    h = getattr(request, "headers", None) or {}
+    cc = (h.get("x-vercel-ip-country") or "").strip().upper()
+    cc = cc if _CC.match(cc) else "XX"            # XX: unknown (local runs, missing header)
+    origin = (h.get("origin") or "").lower()
+    agent = h.get("user-agent") or ""
+    if origin.startswith("chrome-extension://"):
+        client = "extension"
+    elif agent.startswith("Mozilla/") and _BOT.search(agent) is None:
+        client = "browser"
+    else:
+        client = "other"
+    return f"{cc}:{client}"
+
+
+_BOT = re.compile(r"bot|crawl|spider|slurp|headless|python|curl|wget|httpx|axios|node-fetch|go-http", re.I)
+
+
+async def count_where(request) -> None:
+    """One check from this country and kind of client. Never raises."""
+    from utils import spend_guard
+    try:
+        field = where(request)
+        store = spend_guard.get_store()
+        await store.hincr(f"use:{_day()}:where", field, 1, ttl=_KEEP_DAYS)
+        await store.hincr("use:all:where", field, 1, ttl=_FOREVER)
+    except Exception as e:  # noqa: BLE001
+        logger.debug("Where count lost: %s", e)
+
+
+def _by_country(fields: Dict[str, int]) -> Dict[str, Dict[str, int]]:
+    out: Dict[str, Dict[str, int]] = {}
+    for field, n in fields.items():
+        cc, _, client = field.partition(":")
+        row = out.setdefault(cc, {"total": 0})
+        row[client] = row.get(client, 0) + n
+        row["total"] += n
+    return dict(sorted(out.items(), key=lambda kv: -kv[1]["total"]))
 
 
 def _all_kinds() -> List[str]:
@@ -101,5 +157,15 @@ async def report(days: int = 30) -> Dict[str, object]:
             row["ai_spend_usd"] = round(row.pop("ai_spend_micro") / 1e6, 4)
     out["totals"] = totals
     out["by_day"] = by_day
+    try:
+        window: Dict[str, int] = {}
+        for i in range(days):
+            for f, n in (await store.hgetall(f"use:{_day(today - timedelta(days=i))}:where")).items():
+                window[f] = window.get(f, 0) + n
+        out["countries"] = {"window": _by_country(window), "all_time": _by_country(await store.hgetall("use:all:where")),
+                            "note": "Checks by the country Vercel derives from each request (a VPN counts where it "
+                                    "exits) and by client: extension, browser or other (scripts and tools)."}
+    except Exception as e:  # noqa: BLE001
+        out["countries"] = {"error": f"the store could not be read: {type(e).__name__}"}
     out["claims_checked"] = totals.get("claim", 0) + totals.get("claims", 0)
     return out

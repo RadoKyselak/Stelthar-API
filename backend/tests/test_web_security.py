@@ -119,7 +119,7 @@ class TestPage:
 
 
 class TestFiles:
-    @pytest.mark.parametrize("name", ["app.js", "result-view.js", "site.css", "logo.png", "favicon.png"])
+    @pytest.mark.parametrize("name", ["app.js", "result-view.js", "site.css", "logo.png", "favicon.png", "insights.js"])
     def test_allowed_files(self, test_client, name):
         r = test_client.get(f"/static/{name}")
         assert r.status_code == 200 and r.headers["cross-origin-resource-policy"] == "same-origin"
@@ -228,4 +228,5 @@ def test_privacy_page_is_served_with_the_page_policy(test_client):
     r = test_client.get("/privacy")
     assert r.status_code == 200 and "Privacy" in r.text
     assert "script-src 'self'" in r.headers["content-security-policy"]
-    assert "<script" not in r.text and "style=" not in r.text
+    # Only same-origin script files (the page-view counter), nothing inline.
+    assert not re.findall(r'<script(?![^>]*\bsrc="/)', r.text) and "style=" not in r.text
