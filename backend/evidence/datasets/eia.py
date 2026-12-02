@@ -55,9 +55,9 @@ def available() -> bool:
     return True
 
 
-async def _get(path: str, params: Dict[str, str]) -> Any:
+async def _get(path: str, params: Dict[str, str], timeout: float = 20.0) -> Any:
     try:
-        async with httpx.AsyncClient(timeout=20.0) as c:
+        async with httpx.AsyncClient(timeout=timeout) as c:
             r = await c.get(f"{_BASE}/{path}", params={**params, "api_key": _key()})
     except httpx.HTTPError as e:
         raise SourceUnavailable("EIA", f"request failed: {type(e).__name__}") from e

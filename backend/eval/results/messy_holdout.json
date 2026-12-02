@@ -23,7 +23,7 @@
    6
   ]
  },
- "seconds": 0.9,
+ "seconds": 2.9,
  "charts": 25,
  "rows": [
   {
@@ -53,7 +53,7 @@
    "is": "Supported",
    "route": "check",
    "label": "Supported",
-   "text": "Yes. H.R. 3590 (111th Congress) was signed into law as Public Law 111-148 on March 23, 2010.",
+   "text": "Yes. H.R. 3590 (111th Congress) was signed into law by President Barack Obama as Public Law 111-148 on March 23, 2010.",
    "choices": 0,
    "chart": "steps",
    "ok": true
@@ -309,7 +309,7 @@
    "has": "debt",
    "route": "check",
    "label": "Official figure",
-   "text": "Total public debt outstanding was $40.82 trillion (as of 2026-11-27 (daily figure, as of 2026-11-27)).",
+   "text": "Total public debt outstanding was $40.91 trillion (as of 2026-11-30 (daily figure, as of 2026-11-30)).",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -484,7 +484,7 @@
    "want": "choices",
    "route": "find",
    "label": "Which one?",
-   "text": "The Senate held 1 recorded vote on November 30, 2026: On the Nomination PN1272-13 (confirmed, 59\u201336).",
+   "text": "The Senate held 1 recorded vote on November 30, 2026: Confirming Kyle Frederick Reardon, of Alaska, to be U.S. District Judge for the District o (confirmed, 59\u201336).",
    "choices": 1,
    "chart": null,
    "ok": true
@@ -494,8 +494,8 @@
    "want": "choices",
    "route": "check",
    "label": "Which one?",
-   "text": "The Senate held 1 recorded vote on December 1, 2026: On the Nomination PN1272-3 (confirmed, 53\u201346).",
-   "choices": 1,
+   "text": "The Senate held 2 recorded votes on December 1, 2026: Confirming Robert E. Long, Jr., of Florida, to be U.S. District Judge for the Middle Distr (confirmed, 52\u201346); Confirming Daniel Lewis Ballou, of Kentucky, to be District Judge for the Eastern District (confirmed, 53\u201346).",
+   "choices": 2,
    "chart": null,
    "ok": true
   },

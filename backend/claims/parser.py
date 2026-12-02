@@ -766,6 +766,15 @@ def _extract_comparator(text: str) -> str:
     return best
 
 
+# A number that is part of a name, not a figure: "Proposition 22", "Measure
+# 110", "Section 230", "Title 42", "Assembly Bill 5". Read as the claim's value
+# it made Proposition 22 a claim that the minimum wage was 22.
+_NUMBERED_NAME = re.compile(
+    r"\b(?:prop(?:osition)?\.?|measure|initiative|question|issue|section|sec\.|title|article|chapter|"
+    r"amendment|rule|(?:senate|assembly|house) (?:bill|joint resolution)|[AS]B|H\.?\s?R\.?|S\.)\s*\d+[A-Za-z]?\b",
+    re.IGNORECASE)
+
+
 def _strip_years_for_value(text: str, years: List[int]) -> str:
     """Remove year tokens so a bare year is never read as the claimed value.
 
@@ -778,6 +787,7 @@ def _strip_years_for_value(text: str, years: List[int]) -> str:
         out = re.sub(rf"\b(?:in|during|for|of|by|since|through)\s+{y}\b", " ", out, flags=re.IGNORECASE)
         out = re.sub(rf"\b{y}\b", " ", out)
     out = _FY_RE.sub(" ", out)
+    out = _NUMBERED_NAME.sub(" ", out)
     return re.sub(r"\s+", " ", out).strip()
 
 
@@ -817,6 +827,11 @@ def _population_headcount(text: str) -> bool:
 _SCALE_WORD_RE = re.compile(r"\b(?:thousand|million|billion|trillion)\b", re.IGNORECASE)
 
 
+_FUEL_IN_PLACE_RE = re.compile(
+    r"^\s*(?:a gallon of\s+)?(gas|gasoline|electricity)\s+in\s+((?:[a-z.]+\s+){0,3}?[a-z.]+),?\s+"
+    r"(?:averaged|was|is|cost|costs|hit|reached|topped)\b", re.IGNORECASE)
+
+
 def _choose_metric(text: str, claimed: Optional[Quantity]) -> Optional[MetricSpec]:
     """The best-worded series in the claim's own units.
 
@@ -829,6 +844,12 @@ def _choose_metric(text: str, claimed: Optional[Quantity]) -> Optional[MetricSpe
     specs = match_metrics(text)
     if not specs and _population_headcount(text):
         specs = [BY_METRIC["population"]]
+    if not specs and claimed is not None and claimed.family == _units.USD:
+        # "Gas in California averaged $4.80": the place sits between the fuel and its verb.
+        fuel = _FUEL_IN_PLACE_RE.match(text)
+        place = resolve_geography(fuel.group(2).title()) if fuel else None
+        if place is not None and place.level in ("state", "nation"):
+            specs = [BY_METRIC["electricity_price" if fuel.group(1).lower() == "electricity" else "gas_price"]]
     fam = claimed.family if claimed is not None else _units.UNKNOWN
     if fam == _units.UNKNOWN and claimed is not None and _SCALE_WORD_RE.search(claimed.raw or ""):
         # "26 million Americans": a count with no unit noun. It is never a rate.
@@ -917,6 +938,12 @@ _SPELLED_RE = re.compile(r"\b(half a|a half|a quarter of a|a|one|two|three|four|
                          r"(thousand|million|billion|trillion)\b(?!\s+(?:and|thousand|million|billion))", re.I)
 
 
+_SMALL_NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+                  "ten": 10, "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40,
+                  "fifty": 50}
+_SPELLED_AMOUNT_RE = re.compile(r"\b(" + "|".join(_SMALL_NUMBERS) + r")\s+(bucks?|dollars?|percent|cents)\b", re.I)
+
+
 def _number_words(text: str) -> str:
     """"over a trillion dollars" -> "over 1 trillion dollars": an amount people
     write in words, which the figure reader takes only in digits. "One in a
@@ -925,7 +952,10 @@ def _number_words(text: str) -> str:
         if re.search(r"\b(?:in|of)\s*$", text[:m.start()], re.I) and m.group(1).lower() in ("a", "one"):
             return m.group(0)
         return f"{_SPELLED[m.group(1).lower()]} {m.group(2)}"
-    return _SPELLED_RE.sub(fix, text)
+    text = _SPELLED_RE.sub(fix, text)
+    # "ten bucks a dozen" -> "10 dollars a dozen"
+    text = _SPELLED_AMOUNT_RE.sub(lambda m: f"{_SMALL_NUMBERS[m.group(1).lower()]} {m.group(2)}", text)
+    return re.sub(r"(?<=\d)\s+bucks?\b", " dollars", text)
 
 
 def parse_claim(text: str) -> ParsedClaim:
@@ -1115,6 +1145,8 @@ def parse_claim(text: str) -> ParsedClaim:
         comparator = logic.negate(comparator)
     if claimed is not None and logic.every_point(raw, figure_at):
         logic_blocker = "the claim is about every point in the period (never, always); one figure for it cannot settle that"
+    elif claimed is not None and logic.first_reached(raw):
+        logic_blocker = "the claim is about when a level was first reached; one period's figure cannot settle it"
     elif claimed is not None and year is None and logic.whole_record(raw):
         logic_blocker = "the claim is about the whole record (ever, all-time); one period's figure cannot settle it"
 

@@ -78,10 +78,14 @@
     out.replaceChildren(V.loading());
     try {
       // One claim or a whole passage: each claim in it is answered on its own.
-      const body = V.isLink(text) ? { url: text } : { text };
+      // "My senators": the state remembered in this browser goes in as words;
+      // the box and the address keep what was typed.
+      const sent = V.personal(text);
+      const body = V.isLink(text) ? { url: text } : { text: sent.text };
       const result = await postJSON("/v2/check", body);
       if (mine !== ticket) return;
-      out.replaceChildren(V.renderPassage(result, cardOptions));
+      out.replaceChildren(V.renderPassage(result, Object.assign({}, cardOptions,
+        { myState: sent.state ? { state: sent.state, again: () => check(text) } : null })));
       remember(text);
     } catch (e) {
       if (mine === ticket) out.replaceChildren(V.error(e.message, { onRetry: () => check(text) }));
@@ -98,10 +102,12 @@
     if (text.length < 2) { out.replaceChildren(); return; }
     if (deep) out.replaceChildren(V.loading());
     try {
-      const r = await postJSON("/v2/lookup", { query: text.slice(0, 200), deep: !!deep });
+      const sent = V.personal(text.slice(0, 200));
+      const r = await postJSON("/v2/lookup", { query: sent.text.slice(0, 200), deep: !!deep });
       if (mine !== ticket) return;
       out.replaceChildren(r && r.check
-        ? V.render(r.check, { onChoose: (s) => { q.value = s; syncButton(); find(s, true); } })
+        ? V.render(r.check, { onChoose: (s) => { q.value = s; syncButton(); find(s, true); },
+          myState: sent.state ? { state: sent.state, again: () => find(text, true) } : null })
         : V.renderLookup(r, { onSuggest: (s) => { q.value = s; syncButton(); find(s, true); } }));
       if (r.ok) remember(text);
     } catch (e) {

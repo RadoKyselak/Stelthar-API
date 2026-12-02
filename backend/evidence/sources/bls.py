@@ -261,6 +261,15 @@ def _annual_value(rows: List[Dict[str, Any]], year: int):
         decimals = max((len(r.split(".", 1)[1]) for r in raws if "." in r), default=0)
         return (_mean_as_published(raws, values, decimals),
                 f"computed as the mean of 12 monthly observations, to {decimals} dp", 12)
+    have = {int(str(m.get("period"))[1:]) for m in months if parse_number(m.get("value")) is not None}
+    if len(values) == 11 and len(have) == 11 and year < _CURRENT_YEAR:
+        # The year is over and one month was never collected: the eleven BLS did publish.
+        missing = (set(range(1, 13)) - have).pop()
+        decimals = max((len(r.split(".", 1)[1]) for r in raws if "." in r), default=0)
+        name = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+                "November", "December")[missing - 1]
+        return (_mean_as_published(raws, values, decimals),
+                f"mean of the 11 months BLS published; {name} {year} was never collected", 11)
     if values:
         return None, f"only {len(values)} of 12 months published for {year}", len(values)
     return None, f"no data published for {year}", 0

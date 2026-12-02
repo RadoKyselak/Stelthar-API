@@ -2,77 +2,77 @@
  "wrong": 0,
  "declined": 27,
  "wrong_rate": 0.0,
- "cells": 717,
- "cells_without_a_figure": 7,
- "cases": 16693,
- "passed": 16666,
- "accuracy": 0.9984,
- "seconds": 148.5,
+ "cells": 784,
+ "cells_without_a_figure": 52,
+ "cases": 17641,
+ "passed": 17614,
+ "accuracy": 0.9985,
+ "seconds": 277.3,
  "by_transform": [
   [
    "under_low",
-   197,
-   210
+   209,
+   222
   ],
   [
    "between_out",
-   196,
-   207
+   208,
+   219
   ],
   [
    "over_high",
-   207,
-   210
+   219,
+   222
   ],
   [
    "alias",
-   3860,
-   3860
+   4031,
+   4031
   ],
   [
    "between_in",
-   207,
-   207
+   219,
+   219
   ],
   [
    "exact",
-   1685,
-   1685
+   1781,
+   1781
   ],
   [
    "hedged",
-   860,
-   860
+   908,
+   908
   ],
   [
    "hedged_wrong",
-   420,
-   420
+   444,
+   444
   ],
   [
    "named",
-   210,
-   210
+   222,
+   222
   ],
   [
    "not_exact",
-   210,
-   210
+   222,
+   222
   ],
   [
    "not_wrong",
-   210,
-   210
+   222,
+   222
   ],
   [
    "number_format",
-   762,
-   762
+   774,
+   774
   ],
   [
    "over_low",
-   210,
-   210
+   222,
+   222
   ],
   [
    "passage",
@@ -81,13 +81,13 @@
   ],
   [
    "period_format",
-   1565,
-   1565
+   1653,
+   1653
   ],
   [
    "place_format",
-   1316,
-   1316
+   1358,
+   1358
   ],
   [
    "present",
@@ -101,55 +101,55 @@
   ],
   [
    "state",
-   1347,
-   1347
+   1512,
+   1512
   ],
   [
    "state_named",
-   449,
-   449
+   504,
+   504
   ],
   [
    "state_wrong",
-   449,
-   449
+   504,
+   504
   ],
   [
    "typing",
-   1290,
-   1290
+   1362,
+   1362
   ],
   [
    "under_high",
-   210,
-   210
+   222,
+   222
   ],
   [
    "wrong",
-   210,
-   210
+   222,
+   222
   ]
  ],
  "by_template": [
   [
    "attributed",
-   215,
-   215
+   227,
+   227
   ],
   [
    "bare",
-   215,
-   215
+   227,
+   227
   ],
   [
    "came_in",
-   215,
-   215
+   227,
+   227
   ],
   [
    "front",
-   215,
-   215
+   227,
+   227
   ],
   [
    "percent_word",
@@ -158,45 +158,45 @@
   ],
   [
    "plain",
-   215,
-   215
+   227,
+   227
   ],
   [
    "possessive",
-   54,
-   54
+   66,
+   66
   ],
   [
    "quoted",
-   215,
-   215
+   227,
+   227
   ],
   [
    "stood",
-   215,
-   215
+   227,
+   227
   ]
  ],
  "by_variant": [
   [
    "hedged: about",
-   215,
-   215
+   227,
+   227
   ],
   [
    "hedged: approximately",
-   215,
-   215
+   227,
+   227
   ],
   [
    "hedged: around",
-   215,
-   215
+   227,
+   227
   ],
   [
    "hedged: roughly",
-   215,
-   215
+   227,
+   227
   ],
   [
    "number_format: % spaced",
@@ -215,13 +215,13 @@
   ],
   [
    "number_format: USD",
-   71,
-   71
+   77,
+   77
   ],
   [
    "number_format: dollars",
-   71,
-   71
+   77,
+   77
   ],
   [
    "number_format: mn",
@@ -275,13 +275,13 @@
   ],
   [
    "period_format: (2023)",
-   137,
-   137
+   145,
+   145
   ],
   [
    "period_format: 6/2022",
-   72,
-   72
+   76,
+   76
   ],
   [
    "period_format: FY 2023",
@@ -300,43 +300,43 @@
   ],
   [
    "period_format: Jun 2022",
-   72,
-   72
+   76,
+   76
   ],
   [
    "period_format: Jun. 2022",
-   72,
-   72
+   76,
+   76
   ],
   [
    "period_format: June of 2022",
-   72,
-   72
+   76,
+   76
   ],
   [
    "period_format: June, 2022",
-   72,
-   72
+   76,
+   76
   ],
   [
    "period_format: as of June 2022",
-   72,
-   72
+   76,
+   76
   ],
   [
    "period_format: back in 2023",
-   137,
-   137
+   145,
+   145
   ],
   [
    "period_format: during 2023",
-   137,
-   137
+   145,
+   145
   ],
   [
    "period_format: during June 2022",
-   72,
-   72
+   76,
+   76
   ],
   [
    "period_format: fiscal 2023",
@@ -345,23 +345,23 @@
   ],
   [
    "period_format: for 2023",
-   137,
-   137
+   145,
+   145
   ],
   [
    "period_format: for June 2022",
-   72,
-   72
+   76,
+   76
   ],
   [
    "period_format: for all of 2023",
-   137,
-   137
+   145,
+   145
   ],
   [
    "period_format: in the year 2023",
-   137,
-   137
+   145,
+   145
   ],
   [
    "period_format: the 2023 fiscal year",
@@ -370,18 +370,18 @@
   ],
   [
    "period_format: throughout 2023",
-   137,
-   137
+   145,
+   145
   ],
   [
    "place_format: TX",
-   54,
-   54
+   66,
+   66
   ],
   [
    "place_format: Tex.",
-   27,
-   27
+   33,
+   33
   ],
   [
    "place_format: across the country",
@@ -390,8 +390,8 @@
   ],
   [
    "place_format: for Texas",
-   54,
-   54
+   66,
+   66
   ],
   [
    "place_format: in America",
@@ -425,8 +425,8 @@
   ],
   [
    "place_format: the state of",
-   54,
-   54
+   66,
+   66
   ],
   [
    "present: is",
@@ -455,48 +455,48 @@
   ],
   [
    "state: front",
-   449,
-   449
+   504,
+   504
   ],
   [
    "state: plain",
-   449,
-   449
+   504,
+   504
   ],
   [
    "state: possessive",
-   449,
-   449
+   504,
+   504
   ],
   [
    "typing: double_spaces",
-   215,
-   215
+   227,
+   227
   ],
   [
    "typing: exclaimed",
-   215,
-   215
+   227,
+   227
   ],
   [
    "typing: lowercase",
-   215,
-   215
+   227,
+   227
   ],
   [
    "typing: prefixed",
-   215,
-   215
+   227,
+   227
   ],
   [
    "typing: trailing_sentence",
-   215,
-   215
+   227,
+   227
   ],
   [
    "typing: uppercase",
-   215,
-   215
+   227,
+   227
   ]
  ],
  "by_metric": [
@@ -592,13 +592,13 @@
   ],
   [
    "egg_price",
-   184,
-   184
+   187,
+   187
   ],
   [
    "electricity_price",
-   184,
-   184
+   735,
+   735
   ],
   [
    "fed_funds_rate",
@@ -622,8 +622,8 @@
   ],
   [
    "gas_price",
-   202,
-   202
+   596,
+   596
   ],
   [
    "gdp",
@@ -799,9 +799,279 @@
    "why": "no figure (data_not_published_for_that_period)"
   },
   {
+   "metric": "gas_price",
+   "place": "Alabama",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Alaska",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Arizona",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Arkansas",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Connecticut",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Delaware",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "District of Columbia",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Georgia",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Hawaii",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Idaho",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Illinois",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Indiana",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Iowa",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Kansas",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Kentucky",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Louisiana",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Maine",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Maryland",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Michigan",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Mississippi",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Missouri",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Montana",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Nebraska",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Nevada",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "New Hampshire",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "New Jersey",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "New Mexico",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "North Carolina",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "North Dakota",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Oklahoma",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Oregon",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Pennsylvania",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Puerto Rico",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Rhode Island",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "South Carolina",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "South Dakota",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Tennessee",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Utah",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Vermont",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Virginia",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "West Virginia",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Wisconsin",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
+   "metric": "gas_price",
+   "place": "Wyoming",
+   "period": "in 2023",
+   "why": "no figure (no_official_series_at_that_geography)"
+  },
+  {
    "metric": "coffee_price",
    "place": "",
    "period": "in 2019",
+   "why": "no figure (data_not_published_for_that_period)"
+  },
+  {
+   "metric": "electricity_price",
+   "place": "District of Columbia",
+   "period": "in 2023",
+   "why": "another place answered: District Of Columbia"
+  },
+  {
+   "metric": "electricity_price",
+   "place": "Puerto Rico",
+   "period": "in 2023",
    "why": "no figure (data_not_published_for_that_period)"
   },
   {

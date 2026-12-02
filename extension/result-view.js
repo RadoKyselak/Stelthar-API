@@ -202,6 +202,26 @@
 .mv-next { flex-direction: row; flex-wrap: wrap; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .mv-next .mv-label { flex-basis: 100%; }
 .mv-next .mv-choice { border: 1.5px solid #0b0b0b; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
+.mv-st { font: 700 14px ui-sans-serif, -apple-system, "Segoe UI", sans-serif; pointer-events: none; }
+.mv-cell { cursor: pointer; }
+.mv-scale { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; font-size: 12px; color: var(--ink2); }
+.mv-scale i { flex: 0 0 96px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgba(11,11,11,.08), rgba(11,11,11,.9)); }
+.mv-scale em { font-style: normal; color: var(--muted); }
+@keyframes mv-seat-in { from { opacity: 0; } }
+.mv-fill circle { animation: mv-seat-in 1ms steps(1, end) backwards; }
+@media (prefers-reduced-motion: reduce) { .mv-fill circle { animation: none; } }
+.mv-pass { margin: 10px 0 0; font-size: 15px; line-height: 1.8; color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; }
+.mv-pass u { text-decoration: none; padding: 1px 2px; border-bottom: 3px solid var(--tone); border-radius: 3px;
+  background: var(--tint); cursor: pointer; }
+.mv-pass u:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mv-bar { display: flex; height: 8px; gap: 2px; margin-top: 10px; border-radius: 4px; overflow: hidden; }
+.mv-bar i { background: var(--tone); }
+.mv-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.mv-pick select { flex: 1 1 150px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--bg); color: var(--ink); font: inherit; font-size: 13.5px; }
+.mv-pick select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mv-btn:disabled { opacity: .5; cursor: default; }
+.mv-mine .mv-linkbtn { margin-left: 8px; font-size: 12.5px; text-decoration: underline; }
 `;
 
   function el(tag, cls, text) {
@@ -455,6 +475,8 @@
     return unit === "$" ? `$${v.toFixed(2)}` : String(Math.round(v * 100) / 100);
   }
 
+  const DRAWN = new Set(); // roll calls already drawn once on this page
+
   /** Where each seat of a chamber sits: arcs filled left to right. */
   function seatLayout(total, cx, cy, small) {
     const rows = small ? 5 : 11;
@@ -486,6 +508,14 @@
     said.textContent = picks.length ? picks.map(describe).join("; ")
       : `Tap a seat to see who it is. ${c.yea} for, ${c.nay} against.`;
     const s = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "mv-svg" });
+    // The first time a roll call is drawn its seats appear one by one, left to
+    // right, in under a second; after that, and for anyone who asked for less
+    // motion (see the CSS), it is simply there. The finished chart is the same.
+    const id = `${c.title}|${c.yea}|${c.nay}|${picks.join(",")}`;
+    const fill = !DRAWN.has(id);
+    DRAWN.add(id);
+    if (fill) s.setAttribute("class", "mv-svg mv-fill");
+    const each = Math.min(8, 880 / Math.max(pos.length, 1));
     pos.forEach((p, i) => {
       const seat = c.seats[i];
       const color = seat ? (PARTY_COLOR[seat[0]] || "#111") : "#dcdcd6";
@@ -502,10 +532,13 @@
         circle.style.cursor = "pointer";
         circle.addEventListener("click", () => { said.textContent = describe(i); });
       }
+      if (fill) circle.style.animationDelay = `${Math.round(i * each)}ms`;
       s.appendChild(circle);
       if (picked) {
-        s.appendChild(svgEl("circle", { cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: (dot * 1.9 + 6).toFixed(1),
-          fill: "none", stroke: "#0b0b0b", "stroke-width": 3 }));
+        const ring = svgEl("circle", { cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: (dot * 1.9 + 6).toFixed(1),
+          fill: "none", stroke: "#0b0b0b", "stroke-width": 3 });
+        if (fill) ring.style.animationDelay = `${Math.round(i * each)}ms`;
+        s.appendChild(ring);
       }
     });
     const t = c.tally || {};
@@ -780,7 +813,64 @@
     return box;
   }
 
-  const CHARTS = { chamber: chamberChart, ruler: rulerChart, trend: trendChart, snapshot: snapshotChart,
+  // Where each state sits on the grid of the country: [row, column].
+  const STATE_GRID = { AK: [0, 0], ME: [0, 11], WI: [1, 6], VT: [1, 10], NH: [1, 11], WA: [2, 1], ID: [2, 2], MT: [2, 3],
+    ND: [2, 4], MN: [2, 5], IL: [2, 6], MI: [2, 7], NY: [2, 9], MA: [2, 10], OR: [3, 1], NV: [3, 2], WY: [3, 3],
+    SD: [3, 4], IA: [3, 5], IN: [3, 6], OH: [3, 7], PA: [3, 8], NJ: [3, 9], CT: [3, 10], RI: [3, 11], CA: [4, 1],
+    UT: [4, 2], CO: [4, 3], NE: [4, 4], MO: [4, 5], KY: [4, 6], WV: [4, 7], VA: [4, 8], MD: [4, 9], DE: [4, 10],
+    AZ: [5, 2], NM: [5, 3], KS: [5, 4], AR: [5, 5], TN: [5, 6], NC: [5, 7], SC: [5, 8], DC: [5, 9], OK: [6, 4],
+    LA: [6, 5], MS: [6, 6], AL: [6, 7], GA: [6, 8], HI: [7, 0], TX: [7, 4], FL: [7, 9] };
+
+  /** One figure for every state and D.C.: darker is higher. */
+  function statesChart(c) {
+    const cells = c.cells.filter((x) => STATE_GRID[x[0]]);
+    const shown = (v) => unitValue(v, c.unit);
+    const values = cells.map((x) => x[2]);
+    const lo = Math.min(...values), hi = Math.max(...values);
+    const box = el("div", "mv-chart");
+    box.appendChild(el("div", "mv-label", c.title || "By state"));
+    const s = svgEl("svg", { viewBox: "0 0 680 316", class: "mv-svg", role: "img" });
+    const said = el("p", "mv-seat");
+    const line = (x) => `${x[1]}: ${shown(x[2])}`;
+    const picks = c.pick || [];
+    const rects = {};
+    const mark = (codes) => Object.keys(rects).forEach((ab) => {
+      const on = codes.indexOf(ab) >= 0;
+      rects[ab].setAttribute("stroke", on ? "#ffe58a" : "none");
+      rects[ab].setAttribute("stroke-width", on ? 5 : 0);
+    });
+    cells.forEach((x) => {
+      const at = STATE_GRID[x[0]];
+      const shade = 0.08 + 0.82 * (hi > lo ? (x[2] - lo) / (hi - lo) : 0.5);
+      const px = 20 + at[1] * 54, py = 8 + at[0] * 38;
+      const g = svgEl("g", { class: "mv-cell" });
+      const rect = svgEl("rect", { x: px, y: py, width: 50, height: 34, rx: 6, fill: `rgba(11,11,11,${shade.toFixed(2)})`,
+        stroke: "none", "stroke-width": 0 });
+      rects[x[0]] = rect;
+      g.append(rect, svgEl("text", { x: px + 25, y: py + 22, "text-anchor": "middle", class: "mv-st",
+        fill: shade > 0.5 ? "#fff" : "#0b0b0b" }, x[0]));
+      g.appendChild(svgEl("title", {}, line(x)));
+      g.addEventListener("click", () => { said.textContent = line(x); mark([x[0]]); });
+      s.appendChild(g);
+    });
+    mark(picks);
+    const byCode = {};
+    cells.forEach((x) => { byCode[x[0]] = x; });
+    const top = cells.reduce((a, b) => (b[2] > a[2] ? b : a)), bottom = cells.reduce((a, b) => (b[2] < a[2] ? b : a));
+    const us = c.us !== null && c.us !== undefined ? `United States: ${shown(c.us)}` : "";
+    said.textContent = picks.length ? picks.filter((ab) => byCode[ab]).map((ab) => line(byCode[ab])).join("; ")
+      : "Tap a state to see its figure.";
+    // The same facts in words: the ends of the range, the country, and every state from the highest down.
+    s.setAttribute("aria-label", [c.title, `Highest: ${line(top)}`, `Lowest: ${line(bottom)}`, us,
+      `All, highest first: ${cells.slice().sort((a, b) => b[2] - a[2]).map(line).join(", ")}`].filter(Boolean).join(". ") + ".");
+    const scale = el("div", "mv-scale");
+    scale.append(el("span", "", shown(lo)), el("i", ""), el("span", "", shown(hi)),
+      el("em", "", [c.when, us, c.source, "Darker is higher."].filter(Boolean).join(" \u00b7 ")));
+    box.append(s, scale, said);
+    return box;
+  }
+
+  const CHARTS = { states: statesChart, chamber: chamberChart, ruler: rulerChart, trend: trendChart, snapshot: snapshotChart,
     steps: stepsChart, label: labelChart, document: documentChart, nutrition: nutritionChart, slope: slopeChart };
 
   /** A chart for the answer, when the API sent one this file knows how to draw. */
@@ -804,6 +894,73 @@
       b.addEventListener("click", () => opts.onChoose(c.query));
       box.appendChild(b);
     });
+    return box;
+  }
+
+  // "My senators": the reader's state is asked for once and kept in this
+  // browser only (the page's own storage; nothing is sent anywhere). It
+  // reaches the service only as words in a question ("Texas senators").
+  const STATE_NAMES = ["Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware",
+    "Florida", "Georgia", "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa", "Kansas", "Kentucky", "Louisiana", "Maine",
+    "Maryland", "Massachusetts", "Michigan", "Minnesota", "Mississippi", "Missouri", "Montana", "Nebraska", "Nevada",
+    "New Hampshire", "New Jersey", "New Mexico", "New York", "North Carolina", "North Dakota", "Ohio", "Oklahoma",
+    "Oregon", "Pennsylvania", "Rhode Island", "South Carolina", "South Dakota", "Tennessee", "Texas", "Utah", "Vermont",
+    "Virginia", "Washington", "West Virginia", "Wisconsin", "Wyoming"];
+  const STATE_KEY = "mirador_state";
+  // The same words backend/services/votes.py reads (MY_SENATORS).
+  const MY_SENATORS = /\bmy\s+(?:own\s+)?(?:(?:home\s+)?state(?:['\u2019]s|s)?\s+)?(?:two\s+|2\s+)?(?:u\.?s\.?\s+)?senators?\b/i;
+  const ANY_STATE = new RegExp(`\\b(?:${STATE_NAMES.join("|")})\\b`, "i");
+  function myState() {
+    try {
+      const s = global.localStorage ? global.localStorage.getItem(STATE_KEY) : "";
+      return STATE_NAMES.indexOf(s) >= 0 ? s : "";
+    } catch (e) { return ""; }
+  }
+  function setMyState(name) {
+    try {
+      if (STATE_NAMES.indexOf(name) >= 0) global.localStorage.setItem(STATE_KEY, name);
+      else global.localStorage.removeItem(STATE_KEY);
+    } catch (e) { /* storage switched off: the state is asked for each time */ }
+  }
+  /**
+   * What to send for what was typed: "my senators" becomes the remembered
+   * state's senators. { text, state } with state "" when nothing was changed.
+   * What the person typed is never rewritten where they can see it.
+   */
+  function personal(text) {
+    const t = String(text || "");
+    const state = myState();
+    const m = MY_SENATORS.exec(t);
+    if (!state || !m || t.length > 300 || ANY_STATE.test(t.slice(0, m.index) + " " + t.slice(m.index + m[0].length))) {
+      return { text: t, state: "" };
+    }
+    return { text: t.slice(0, m.index) + `${state} senators` + t.slice(m.index + m[0].length), state };
+  }
+
+  /** "Which state is yours?": a small picker, in the place and the style of the choices. */
+  function stateAsk(ask, opts) {
+    if (!ask || ask.kind !== "state" || !ask.query || typeof opts.onChoose !== "function") return null;
+    const box = el("div", "mv-choices");
+    const label = el("label", "mv-label", ask.label || "Your state");
+    const row = el("div", "mv-pick");
+    const select = el("select", "");
+    select.id = `mv-state-${Math.random().toString(36).slice(2, 8)}`;
+    label.htmlFor = select.id;
+    const none = el("option", "", "Choose a state");
+    none.value = "";
+    select.appendChild(none);
+    STATE_NAMES.forEach((name) => { const o = el("option", "", name); o.value = name; select.appendChild(o); });
+    const go = el("button", "mv-btn", "Show my senators");
+    go.type = "button";
+    go.disabled = true;
+    select.addEventListener("change", () => { go.disabled = !select.value; });
+    go.addEventListener("click", () => {
+      if (!select.value) return;
+      setMyState(select.value);
+      opts.onChoose(ask.query);
+    });
+    row.append(select, go);
+    box.append(label, row);
     return box;
   }
 
@@ -848,6 +1005,8 @@
 
     const pick = chipsBox(d.choices, "mv-choices", "", opts);
     if (pick) root.appendChild(pick);
+    const whose = stateAsk(d.ask, opts);
+    if (whose) root.appendChild(whose);
     const chips = readingChips(d);
     if (comps.length === 1 && !pick) {
       const c = comps[0];
@@ -888,6 +1047,18 @@
 
     charts.forEach((c) => root.appendChild(c));
     (d.notes || []).slice(0, 2).forEach((n) => root.appendChild(el("p", "mv-note", n)));
+    if (opts.myState && opts.myState.state && charts.length) {
+      // "My senators" was read as the remembered state's: say so, and let it be changed.
+      const mine = el("p", "mv-note mv-mine", `\u201cMy senators\u201d was read as ${opts.myState.state}\u2019s. `
+        + "Your state is kept on this device only.");
+      if (typeof opts.myState.again === "function") {
+        const change = el("button", "mv-linkbtn", "Change state");
+        change.type = "button";
+        change.addEventListener("click", () => { setMyState(""); opts.myState.again(); });
+        mine.appendChild(change);
+      }
+      root.appendChild(mine);
+    }
 
     const src = sourceLine(d);
     const share = shareButton(d);
@@ -983,6 +1154,45 @@
           document.createTextNode((page.title ? ` (${page.host})` : "") + (dated ? `, dated ${dated}` : "")));
         head.appendChild(from);
       }
+      const parts = check && check.passage && check.passage.kind === "passage" ? check.passage.parts : null;
+      if (n && Array.isArray(parts) && parts.some((x) => x && entries[x.claim])) {
+        // The passage as it was written, each checked claim underlined in the
+        // colour of its verdict. This is the card's own copy of the text:
+        // nothing is ever marked on the page it came from.
+        const pass = el("p", "mv-pass");
+        parts.forEach((x) => {
+          const e = x && typeof x.claim === "number" ? entries[x.claim] : null;
+          if (!e) { pass.appendChild(document.createTextNode(String((x && x.text) || ""))); return; }
+          const v = displayOf(e.result).verdict;
+          const u = el("u", "", x.text);
+          u.dataset.verdict = v.key || "no-verdict";
+          u.tabIndex = 0;
+          u.setAttribute("role", "button");
+          u.setAttribute("aria-label", `${x.text}: ${v.label}. Open this claim.`);
+          u.title = v.label;
+          const show = () => {
+            open.add(x.claim);
+            draw();
+            const li = root.querySelectorAll(".mv-claims > li")[x.claim];
+            const sum = li && li.querySelector("summary");
+            if (sum && sum.focus) sum.focus();
+            if (li && li.scrollIntoView) li.scrollIntoView({ block: "nearest" });
+          };
+          u.addEventListener("click", show);
+          u.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); show(); } });
+          pass.appendChild(u);
+        });
+        head.appendChild(pass);
+        const bar = el("div", "mv-bar");
+        bar.setAttribute("aria-hidden", "true"); // the list under it says the same in words
+        TALLY_ORDER.filter((k) => counts[k]).forEach((k) => {
+          const seg = el("i", "");
+          seg.dataset.verdict = k;
+          seg.style.flex = `${counts[k]} 1 0`;
+          bar.appendChild(seg);
+        });
+        head.appendChild(bar);
+      }
       const unsettled = (check && check.unsettled) || 0;
       if (!n) head.appendChild(el("p", "mv-alert-b", page
         ? (unsettled ? "Nothing on that page could be settled from official data."
@@ -1045,15 +1255,15 @@
         list.appendChild(li);
       });
 
-      const parts = [head];
-      if (n) parts.push(list);
-      if (unsettled) parts.push(el("p", "mv-note",
+      const out = [head];
+      if (n) out.push(list);
+      if (unsettled) out.push(el("p", "mv-note",
         `${unsettled} more sentence${unsettled === 1 ? "" : "s"} with figures could not be settled from official data.`
         + " Highlight one and check it on its own to search further."));
-      if (check && check.truncated) parts.push(el("p", "mv-note", page
+      if (check && check.truncated) out.push(el("p", "mv-note", page
         ? `The page holds more. Only the first ${n} claims were checked.`
         : `Only the first ${n} claims were checked. Highlight less text to check the rest.`));
-      root.replaceChildren(...parts);
+      root.replaceChildren(...out);
     };
     draw();
     return root;
@@ -1166,5 +1376,5 @@
   }
 
   global.MiradorView = { css: CSS, render, renderPassage, renderLookup, loading, error, safeUrl, copyText,
-    verdictKey, intentOf, isLink, examples: EXAMPLES };
+    verdictKey, intentOf, isLink, personal, examples: EXAMPLES };
 })(typeof window !== "undefined" ? window : this);

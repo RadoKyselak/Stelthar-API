@@ -31,6 +31,7 @@ from services import charts, derived
 
 _BLS, _BEA = derived._BLS, derived._BEA
 _FED = ("Board of Governors of the Federal Reserve System", "The Federal Reserve")
+_EIA = ("U.S. Energy Information Administration", "EIA")
 _MONTHS = derived._MONTHS
 
 
@@ -63,7 +64,7 @@ def _pct(places: int) -> Callable[[float], str]:
 
 
 def _money(places: int) -> Callable[[float], str]:
-    return lambda v: f"${v:,.{places}f}"
+    return lambda v: f"{'-' if v < 0 else ''}${abs(v):,.{places}f}"
 
 
 def _price(sid: str, noun: str, words: str, metric: str, per: str, places: int = 2, plural: bool = False) -> Measure:
@@ -92,6 +93,18 @@ MEASURES: Tuple[Measure, ...] = (
     Measure(_s("FEDFUNDS", "M", PERCENT, "Federal funds effective rate, monthly average", _FED,
                "percent, monthly average"), "the federal funds rate", _pct(2), ("fed_funds_rate",),
             r"(?:fed(?:eral)? funds rate|fed(?:['’]s)? (?:interest )?rate)", complete=frozenset({">"})),
+    # Daily and weekly prices from the Energy Information Administration, as FRED republishes them.
+    # Daily, because a month's average hides its peak: oil's was $145 in a July 2008 whose average was $134.
+    Measure(_s("DHHNGSP", "D", USD, "Natural gas spot price, Henry Hub", _EIA, "dollars per million BTU, daily"),
+            "the price of natural gas (Henry Hub, per million BTU)", _money(2), ("gas_price",),
+            r"natural\s+gas(?:\s+prices?)?", before="This series begins in 1997."),
+    Measure(_s("DCOILWTICO", "D", USD, "Crude oil price, West Texas Intermediate", _EIA, "dollars per barrel, daily"),
+            "the price of a barrel of U.S. crude oil (WTI)", _money(2), (),
+            r"(?:a\s+)?barrel\s+of\s+(?:crude\s+)?oil|(?:crude\s+)?oil(?:\s+prices?)?|crude(?:\s+prices?)?",
+            complete=frozenset({">"}), before="This series begins in 1986."),
+    Measure(_s("GASDESW", "W", USD, "Retail diesel price, U.S. average", _EIA, "dollars per gallon, weekly"),
+            "the price of a gallon of diesel", _money(2), (), r"diesel(?:\s+fuel)?(?:\s+prices?)?",
+            before="This series begins in 1994."),
     _price("APU000074714", "a gallon of regular gasoline", r"gas(?:oline)?(?: prices?)?", "gas_price",
            "gallon of unleaded regular gasoline"),
     _price("APU0000708111", "a dozen eggs", r"eggs?(?: prices?)?", "egg_price", "dozen grade A large eggs"),
@@ -140,6 +153,8 @@ _DEBT_OWED_BY_OTHERS = re.compile(r"\b(?:student|credit[- ]card|household|consum
 
 # Words these questions are made of. Anything else may change what is measured.
 _PLAIN = frozenset("""
+passed til till until first didnt didn't hadn't hadnt wasn't wasnt mark
+dipped dip dips got nationally who whos one barrel gallon wti
 straight consecutive successive row running quarters weeks president declined declining decline climb rising rise
 fallen falls rises dropped increases decreases
 reached reaching levels country nation history recorded before american our united states
@@ -239,12 +254,14 @@ def _when(d: date, freq: str) -> str:
     # The debt's quarters are dated by their first day; any later date is a day's figure.
     if freq == "Q" and (d.day != 1 or d.month not in (1, 4, 7, 10)):
         return f"{_MONTHS[d.month - 1]} {d.day}, {d.year}"
+    if freq == "D":
+        return f"{_MONTHS[d.month - 1]} {d.day}, {d.year}"
     if freq == "W":
         return f"the week of {_MONTHS[d.month - 1]} {d.day}, {d.year}"
     return derived._when(d, freq)
 
 
-_UNIT = {"M": "month", "Q": "quarter", "A": "year", "W": "week"}
+_UNIT = {"M": "month", "Q": "quarter", "A": "year", "W": "week", "D": "day"}
 
 
 def _at(d: date, freq: str) -> str:
@@ -338,6 +355,9 @@ _PRESIDENCY = re.compile(
 _THIS_CENTURY = re.compile(r"\bthis century\b|\bin the 21st century\b|\bsince the turn of the century\b", re.I)
 
 
+_IN_YEAR = re.compile(r"\b(?:even\s+)?(?:in|during|throughout)\s+((?:19|20)\d\d)\b", re.I)
+
+
 @dataclass
 class Window:
     spans: List[Tuple[date, Optional[date]]]      # [start, end), end None for "to now"
@@ -390,6 +410,10 @@ def window(text: str) -> Optional[Window]:
         said = " and ".join(f"January {a} to January {b}" if b else f"since January {a}" for a, b in terms)
         return Window(spans, f"under {who.capitalize()} ({said})", "since" if len(spans) == 1 and spans[0][1] is None
                       else "stretch", cut(m))
+    years = list(_IN_YEAR.finditer(text))
+    if len(years) == 1 and len(set(re.findall(r"\b(?:19|20)\d\d\b", text))) == 1:
+        y = int(years[0].group(1))          # "never dipped below 4% in 2023": that year alone
+        return Window([(date(y, 1, 1), date(y + 1, 1, 1))], f"in {y}", "stretch", cut(years[0]))
     return None
 
 
@@ -439,7 +463,7 @@ async def _ever(text: str, parsed) -> Optional[Verdict]:
     last_d, last_v = rows[-1]
     shows = m.fmt
     zero = None
-    if claimed is None and m.series.family == PERCENT:
+    if claimed is None and m.series.family in (PERCENT, USD):
         zero = "<" if _BELOW_ZERO.search(text) else ">" if _ABOVE_ZERO.search(text) else None
     notes = [] if win is not None else [f"The series read begins in {_when(begins, m.series.freq)}."]
     if win is not None and win.said.startswith("under "):
@@ -540,11 +564,61 @@ async def _ever(text: str, parsed) -> Optional[Verdict]:
     return _answer(outcome, head, dp, ("never " if never else "ever ") + said, notes)
 
 
+# ------------------------------------------------------------------ when a level was first reached
+
+_UNTIL_YEAR = re.compile(r"\b(?:un)?till?\s+(?:(?:early|late|mid)[- ]?)?(?P<y>(?:19|20)\d\d)\b"
+                         r"|\bfirst\s+\w+(?:\s+\w+)?\b[^.;]{0,40}?\bin\s+(?P<y2>(?:19|20)\d\d)\b", re.I)
+
+
+async def _first_reached(text: str, parsed) -> Optional[Verdict]:
+    """"The national debt didn't hit $30 trillion until 2024": the first
+    period in the series at or above that level, against the year claimed."""
+    from claims import logic
+    if not logic.first_reached(text) or parsed.claimed_value is None:
+        return None
+    named = _UNTIL_YEAR.search(text)
+    if not named:
+        return None
+    year = int(named.group("y") or named.group("y2"))
+    got = measure_for(text, parsed)
+    if got is None:
+        return None
+    m, where = got
+    if m.series.family not in (USD, PERCENT, JOBS) or parsed.claimed_value.family not in (m.series.family, "unknown"):
+        return None
+    x = parsed.claimed_value.magnitude
+    rows = await _series(m)
+    if len(rows) < 6 or rows[0][1] >= x:
+        return None             # already there when the series begins: when it first got there is not in it
+    if m.series.sid == "GFDEBTN":
+        today_ = await _debt()
+        if today_ is not None:
+            rows = rows + [(date.fromisoformat(today_.observed.record_date), today_.quantity.magnitude)]
+    shows = m.fmt
+    first = next(((d, v) for d, v in rows if v >= x), None)
+    level = humanize(x, m.series.family)
+    if first is None:
+        d, v = max(rows, key=lambda r: r[1])
+        head = f"{_cap(m.noun)}{where} has not reached {level}. The highest was {shows(v)}, {_at(d, m.series.freq)}."
+        dp = _point(m, d, v, [(d, shows(v), True)])
+        return _answer(CONTRADICTED, head, dp, f"first reached {level} in {year}")
+    d, v = first
+    before = [r for r in rows if r[0] < d][-1]
+    head = (f"{_cap(m.noun)}{where} first reached {level} {_at(d, m.series.freq)} ({shows(v)}; it was "
+            f"{shows(before[1])} {_at(before[0], m.series.freq)}).")
+    dp = _point(m, d, v, [(before[0], shows(before[1]), False), (d, shows(v), True)])
+    dp.extra["chart"] = _drawing(m, [r for r in rows if r[0].year >= d.year - 6],
+                                 [(d, f"first at {level} \u00b7 {_when(d, m.series.freq)}", "mark")], where)
+    notes = ["Read from the end of each quarter, so the exact day it passed that level falls within the quarter named."] \
+        if m.series.freq == "Q" else []
+    return _answer(SUPPORTED if d.year == year else CONTRADICTED, head, dp, f"first reached {level} in {year}", notes)
+
+
 # ------------------------------------------------------------------ a run of months
 
 _RUN_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
               "eleven": 11, "twelve": 12}
-_RUN_UNIT = r"months?|quarters?|weeks?|years?"
+_RUN_UNIT = r"months?|quarters?|weeks?|years?|days?"
 _STREAK = re.compile(
     r"\b(?P<dir>declin\w+|fall\w*|fell|dropp\w+|decreas\w+|gone down|down|ris\w+|rose|increas\w+|climb\w+|gone up|up|"
     r"grow\w*|grew)\b[^.;]{0,25}?\b(?:for\s+)?(?P<n>\d{1,3}|" + "|".join(_RUN_WORDS) + r")\s+"
@@ -673,7 +747,7 @@ async def _compare_time(text: str, parsed) -> Optional[Verdict]:
     freq = m.series.freq
     other = None
     if month is not None:
-        mine = [r for r in rows if (r[0].year, r[0].month) == (month.year, month.month)] if freq in ("M", "W") else \
+        mine = [r for r in rows if (r[0].year, r[0].month) == (month.year, month.month)] if freq in ("M", "W", "D") else \
             [r for r in rows if r[0].year == month.year and (r[0].month - 1) // 3 == (month.month - 1) // 3]
         if not mine or month >= date(now_d.year, now_d.month, 1):
             return None
@@ -687,7 +761,7 @@ async def _compare_time(text: str, parsed) -> Optional[Verdict]:
         if year >= now_d.year:
             return None
         mine = [r for r in rows if r[0].year == year]
-        full = {"M": 12, "Q": 4, "W": 52, "A": 1}[freq]
+        full = {"M": 12, "Q": 4, "W": 52, "A": 1, "D": 240}[freq]
         if len(mine) < full - 1:
             return None
         if m.yoy:                     # a year's inflation: its average level over the year before's
@@ -700,7 +774,7 @@ async def _compare_time(text: str, parsed) -> Optional[Verdict]:
             base_d, base_label = mine[-1][0], f"in {year} as a whole"
         elif link == "since":
             base_d, base_v = mine[0]
-            base_label = f"in {_when(base_d, freq)}"
+            base_label = f"{_at(base_d, freq)}"
             average = sum(v for _, v in mine) / len(mine)
             if (now_v > base_v) != (now_v > average):
                 other = (base_d, average)
@@ -708,12 +782,12 @@ async def _compare_time(text: str, parsed) -> Optional[Verdict]:
             base_d, base_v = mine[len(mine) // 2][0], sum(v for _, v in mine) / len(mine)
             base_label = f"on average in {year}"
     else:
-        year_back = now_d - timedelta(days=364) if freq == "W" else date(now_d.year - 1, now_d.month, 1)
+        year_back = now_d - timedelta(days=364) if freq in ("W", "D") else date(now_d.year - 1, now_d.month, 1)
         earlier = [r for r in rows if r[0] <= year_back]
         if not earlier:
             return None
         base_d, base_v = earlier[-1]
-        base_label = f"a year earlier, in {_when(base_d, freq)}"
+        base_label = f"a year earlier, {_at(base_d, freq)}"
     index = m.series.family == INDEX
     shows = m.fmt
     same = shows(now_v) == shows(base_v)
@@ -727,7 +801,7 @@ async def _compare_time(text: str, parsed) -> Optional[Verdict]:
                 f"{_when(now_d, freq)} than {base_label.replace('in ', 'in ', 1)}.")
     else:
         how = "higher than" if higher else "lower than" if lower else "the same as"
-        head = (f"{_cap(m.noun)}{where} {verb} {shows(now_v)} in {_when(now_d, freq)}, {how} the "
+        head = (f"{_cap(m.noun)}{where} {verb} {shows(now_v)} {_at(now_d, freq)}, {how} the "
                 f"{shows(base_v)} {base_label}.")
         if m.series.family != PERCENT and base_v:
             head = head[:-1] + f" ({change:+.1f}%)."
@@ -744,7 +818,7 @@ async def _compare_time(text: str, parsed) -> Optional[Verdict]:
     if index:
         caveats.append("This compares the BLS price index, so it shows the change, not a price in dollars.")
     if other is not None:
-        head = (f"{_cap(m.noun)}{where} {verb} {shows(now_v)} in {_when(now_d, freq)}. Whether that is "
+        head = (f"{_cap(m.noun)}{where} {verb} {shows(now_v)} {_at(now_d, freq)}. Whether that is "
                 f"{'higher' if up else 'lower'} than {when} depends on where in the year you start: it was "
                 f"{shows(base_v)} {base_label} and {shows(other[1])} on average in {when}.")
     dp = _point(m, now_d, now_v, [(base_label if when.isdigit() else base_d, shows(base_v), False),
@@ -865,6 +939,17 @@ async def _year_change(text: str, parsed) -> Optional[Verdict]:
                 caveats.append("In dollars and after inflation the answer differs, so there is no verdict: "
                                "both readings are given.")
             caveats.append("Inflation here is the CPI-U; the agency's own inflation-adjusted series can differ slightly.")
+    error = _within_error(dps[0], dps[1]) if spec.source == "CENSUS" else None
+    if error is not None and shown[0] != shown[1]:
+        inside, gap_moe = error
+        gap = _amount(abs(b - a), spec.family)
+        if inside:
+            head += (f" The change of {gap} is inside the survey's margin of error for it (plus or minus "
+                     f"{_amount(gap_moe, spec.family)}), so the survey cannot say it moved.")
+            outcome = NO_VERDICT
+        else:
+            caveats.append(f"The change of {gap} is larger than the survey's margin of error for it (plus or minus "
+                           f"{_amount(gap_moe, spec.family)}).")
     if within is not None:
         e1, e2 = (d.quantity.magnitude for d in within)
         s1, s2 = (d.display_value() for d in within)
@@ -1018,6 +1103,32 @@ async def _jobs_count(text: str, parsed) -> Optional[Verdict]:
     return _answer(outcome, head, dp, ("lost jobs" if asks_lost else "added jobs") if yes_no else "", caveats)
 
 
+# ------------------------------------------------------------------ the survey's own error
+
+def _within_error(a, b) -> Optional[Tuple[bool, float]]:
+    """(is the gap inside the margin of error, the margin of error of the gap)
+    for two survey estimates that publish one, else None.
+
+    The American Community Survey publishes a 90% margin of error with every
+    estimate. The Census Bureau's test for two estimates: the margin of error
+    of their difference is the root of the sum of the squared margins, and a
+    gap no bigger than that is not a difference the survey can vouch for
+    ("Understanding and Using American Community Survey Data", chapter 7)."""
+    moes = [(d.extra or {}).get("margin_of_error") for d in (a, b)]
+    try:
+        m1, m2 = (abs(float(x)) for x in moes)
+    except (TypeError, ValueError):
+        return None
+    if not m1 or not m2:
+        return None
+    gap_moe = (m1 ** 2 + m2 ** 2) ** 0.5
+    return abs(a.quantity.magnitude - b.quantity.magnitude) <= gap_moe, gap_moe
+
+
+def _amount(x: float, family: str) -> str:
+    return f"{x:.1f} percentage points" if family == PERCENT else humanize(x, family)
+
+
 # ------------------------------------------------------------------ two places
 
 _STATE_NAMES = re.compile(r"\b(" + "|".join(sorted(map(re.escape, _STATE_FIPS), key=len, reverse=True)) + r")\b", re.I)
@@ -1025,7 +1136,11 @@ _BETWEEN = re.compile(r"\bvs\.?(?=\s)|\bversus\b|\bcompared (?:to|with)\b|\bthan
 # "Rose more in Texas than California" is about change; two latest figures cannot settle it.
 _CHANGE = re.compile(r"\b(?:rose|ris\w+|fell|fall\w*|grew|grow\w*|increas\w*|decreas\w*|drop\w*|declin\w*|climb\w*|"
                      r"jump\w*|chang\w*|since|faster|slower|gain\w*|lost|add\w*|improv\w*|worsen\w*)\b", re.I)
-_BESIDE = r"vs\.?|versus|compared|which|states?|people|residents|populous|rate|between"
+_BESIDE = r"vs\.?|versus|compared|which|states?|people|residents|populous|rate|between|median|average|avg|typical"
+_LOOSELY = ((r"\brents?\b", "median_gross_rent"), (r"\bpoverty\b", "poverty_rate"),
+            (r"\b(?:household\s+)?incomes?\b", "median_household_income"),
+            (r"\bunemployment\b|\bjobless\b", "unemployment_rate"),
+            (r"\bpeople\b|\bresidents\b|\bpopulous\b|\bpopulation\b", "population"))
 
 
 def two_states(text: str) -> Optional[Tuple[str, str]]:
@@ -1041,11 +1156,13 @@ async def _two_places(text: str, parsed) -> Optional[Verdict]:
         return None
     from claims.metrics import BY_METRIC
     spec = parsed.metric
-    if spec is None and re.search(r"\bpeople\b|\bresidents\b|\bpopulous\b", text, re.I):
-        spec = BY_METRIC.get("population")
+    if spec is None or "state" not in spec.geo_levels:
+        # Said loosely: "rent texas vs new york", "who has more poverty".
+        loose = next((name for rx, name in _LOOSELY if re.search(rx, text, re.I)), None)
+        spec = BY_METRIC.get(loose) if loose else None
     if spec is None or "state" not in spec.geo_levels:
         return None
-    named = [re.escape(p) for p in sorted(spec.phrases, key=len, reverse=True)]
+    named = [re.escape(p) for p in sorted(spec.phrases, key=len, reverse=True)] + [rx for rx, _ in _LOOSELY]
     if _words_left(text, *named, *map(re.escape, pair), _BESIDE):
         return None            # "for teachers", "for black workers": another figure
     from services import context
@@ -1085,6 +1202,18 @@ async def _two_places(text: str, parsed) -> Optional[Verdict]:
             claimed = f"{names[i]} {word} than {names[1 - i]}"
             if shown[0] == shown[1]:
                 head = head[:-1] + ": the same figure."
+    caveats = []
+    error = _within_error(a, b)
+    if error is not None:
+        inside, gap_moe = error
+        gap = _amount(abs(values[0] - values[1]), spec.family)
+        if inside and shown[0] != shown[1]:
+            head += (f" The gap of {gap} is inside the survey's margin of error for it "
+                     f"(plus or minus {_amount(gap_moe, spec.family)}), so the survey cannot say which is higher.")
+            outcome = NO_VERDICT        # whatever was claimed, the survey does not settle it
+        else:
+            caveats.append(f"The gap of {gap} is larger than the survey's margin of error for it (plus or minus "
+                           f"{_amount(gap_moe, spec.family)}, at the Census Bureau's 90% level), so it is a real difference.")
     tiles = []
     for g, dp in zip(places, dps):
         try:
@@ -1093,7 +1222,7 @@ async def _two_places(text: str, parsed) -> Optional[Verdict]:
             recent = []
         tiles.append({"label": g.name, "value": dp.display_value(), "when": when, "points": recent[-48:]})
     dps[0].extra["chart"] = charts.snapshot(tiles)
-    out = _answer(outcome, head, dps[0], claimed)
+    out = _answer(outcome, head, dps[0], claimed, caveats)
     out.evidence = dps
     return out
 
@@ -1104,13 +1233,22 @@ def asks(text: str) -> bool:
     """Whether a line typed into the lookup is one of these: answered here,
     never by one figure for one place or period."""
     t = " ".join((text or "").split())
+    from services import states
+    if states.asks(t):
+        return True
     return bool(_JOBS_COUNT.search(t) or two_states(t) or _FED_MOVING.search(t) or _EVER.search(t)
                 or _VERSUS_TIME.search(t) or _VERSUS_NOW.search(t) or _DEBT_MOVING.search(t) or _STREAK.search(t)
                 or (_YEAR_PAIR.search(t) and _MOVED.search(t)))
 
 
+async def _across_states(text: str, parsed) -> Optional[Verdict]:
+    """"Unemployment by state", "which state has the highest": every state at once (services/states.py)."""
+    from services import states
+    return await states.check(text, parsed)
+
+
 async def check(text: str, parsed) -> Optional[Verdict]:
-    for step in (_two_places, _jobs_count, _fed, _streak, _ever, _compare_time, _year_change):
+    for step in (_across_states, _two_places, _jobs_count, _fed, _first_reached, _streak, _ever, _compare_time, _year_change):
         try:
             v = await step(text, parsed)
         except Exception:  # noqa: BLE001 — never block the normal pipeline

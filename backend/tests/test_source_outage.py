@@ -283,3 +283,4 @@ async def test_the_official_poverty_rate_is_the_one_census_headlines(monkeypatch
     monkeypatch.setattr(census, "official_poverty", cps)
     v = await verify("The official poverty rate was 11.1% in 2023", allow_grounding=False)
     assert v.verdict == SUPPORTED and v.evidence[0]["series_id"] == "histpov2", v.headline
+

@@ -162,7 +162,17 @@ async def check_text(text: str, mode: str = TEXT, client_ip: Optional[str] = Non
         unsettled = len(entries) - len(settled)
         entries = [dict(e, index=i) for i, e in enumerate(settled)]
 
+    # The passage as written, each listed claim marked where it stands, for a
+    # client to show beside the list. Something pasted only: a page is long,
+    # and nothing is ever marked on the page itself.
+    marked = None
+    if not page and len(entries) > 1:
+        from services import charts
+        marked = charts.passage(text, [(e["start"], e["end"], e["index"], e["result"]["display"]["verdict"]["key"])
+                                       for e in entries])
+
     return {
+        "passage": marked,
         "mode": PAGE if page else TEXT,
         "unsettled": unsettled,
         "claims": entries,

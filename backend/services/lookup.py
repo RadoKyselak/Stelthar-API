@@ -338,6 +338,14 @@ async def lookup(query: str, accessed: Optional[date] = None, *, deep: bool = Fa
         return LookupResult(query=text, ok=False, reason=PERIOD_UNAVAILABLE,
                             headline="That has not happened yet, so no official record can answer it. "
                                      "Ask what the figure is now.")
+    approved = _WHEN_APPROVED.match(text)
+    if approved and deep:
+        # "When did the FDA approve Wegovy": FDA's own approval record has the date.
+        free = await _free_check(f"The FDA approved {approved.group(1).strip().title()}", client_ip)
+        if free is not None and (getattr(free, "check", None) or {}).get("verdict") == "Supported":
+            free.query = text       # only an approval FDA's record shows; anything else is not an answer to "when"
+            free.elapsed_seconds = round(time.monotonic() - started, 2)
+            return free
     if _asks_for_a_record(text):
         # "How did the Senate vote on the Inflation Reduction Act" names a
         # bill, not inflation: the record is looked up, never a statistic.
@@ -348,6 +356,7 @@ async def lookup(query: str, accessed: Optional[date] = None, *, deep: bool = Fa
         if not deep:
             return LookupResult(query=text, ok=False, reason=METRIC_UNKNOWN, deeper=True,
                                 headline="Press Enter to look this up in the record.")
+    text = _plain_query(text)
     middle = _MIDDLE_RENT.sub("median rent", text) if not re.search(r"\d{3}|\$", text) else text
     r = await _by_rules(middle if middle != text else query, accessed)
     if middle != text and r.ok:
@@ -436,6 +445,24 @@ async def lookup(query: str, accessed: Optional[date] = None, *, deep: bool = Fa
 _MIDDLE_RENT = re.compile(r"\b(?:average|typical|normal)\s+(?:monthly\s+)?rent\b", re.I)
 
 
+_WHEN_APPROVED = re.compile(r"^\s*when\s+(?:did|was)\s+(?:the\s+)?fda\s+approve[d]?\s+([\w' -]{2,40}?)[\s?.!]*$", re.I)
+_SHORTHAND = ((re.compile(r"\bavg\.?(?=\s)", re.I), "average"), (re.compile(r"\bmin\.?\s+wage\b", re.I), "minimum wage"),
+              (re.compile(r"\b(?:the\s+)?(?:latest|newest|current|most recent)\s+", re.I), ""),
+              (re.compile(r"\s+(?:number|numbers|figure|figures|reading|stat|stats|data)\s*$", re.I), ""),
+              (re.compile(r"\s+(?:rn|right now|atm|these days)\s*$", re.I), ""))
+
+
+def _plain_query(text: str) -> str:
+    """"avg rent in california", "latest cpi number", "min wage federal": the
+    measure, without the shorthand around it. A sentence is left alone."""
+    if len(text.split()) > 7 or re.search(r"\d", text):
+        return text
+    out = text.rstrip(" ?.!")
+    for rx, to in _SHORTHAND:
+        out = rx.sub(to, out)
+    return " ".join(out.split()) or text
+
+
 def _asks_for_a_record(text: str) -> bool:
     """A named bill, a vote, a nutrient in a food: answered by a record."""
     from claims import question
@@ -445,7 +472,9 @@ def _asks_for_a_record(text: str) -> bool:
         return False
     try:
         from services import derived, whole_record
+        from services import shutdowns
         return bool(bills._ref(t) is not None or votes._ASKS_FOR_RECORD.search(t) or nutrition.asks(t)
+                    or shutdowns.topic(t)
                     or derived._JOBS_ASKED.search(t) or whole_record.asks(t) or derived.reads_as_computed(t))
     except Exception:  # noqa: BLE001
         return False
@@ -489,6 +518,24 @@ async def _web_answer(text: str, client_ip: Optional[str]) -> Optional[LookupRes
     except Exception:  # noqa: BLE001 — a search failure must not take the lookup down
         logger.exception("Web answer failed for %r", text[:120])
         return None
+    if g.ok and g.source_url:
+        # The search found the page; the chamber's own file says what the page says, tally and all.
+        from services import votes
+        try:
+            rec = await votes.record_from_page(g.source_url)
+        except Exception:  # noqa: BLE001
+            rec = None
+        if rec is not None:
+            from claims.parser import parse_claim
+            from services.verify_v2 import _verdict_to_result, to_response_dict as check_dict
+            result = _verdict_to_result(text, parse_claim(text), rec, time.monotonic())
+            result.model_calls = g.model_calls
+            ev = rec.evidence[0]
+            return LookupResult(
+                query=text, ok=True, label=ev.label, value=ev.display_value(), headline=rec.headline,
+                note="Found by web search, then read from the chamber's own roll call.",
+                citations={"agency": ev.source, "url": ev.source_url, "attribution": ev.source, "caveat": ""},
+                model_calls=g.model_calls, check=check_dict(result))
     if not (g.ok and g.verdict == "SUPPORTED" and g.official_value and g.source_url
             and g.source_tier in (source_quality.OFFICIAL, source_quality.RELIABLE)):
         return None
@@ -659,6 +706,11 @@ async def _by_rules(query: str, accessed: Optional[date] = None) -> LookupResult
         ))
 
     if not found:
+        from evidence.sources import eia_prices
+        why = await eia_prices.no_series(spec, parsed.geography)
+        if why:
+            return done(LookupResult(query=text, ok=False, reason=GEOGRAPHY_UNSUPPORTED, metric=spec.metric,
+                                     label=spec.label, headline=why))
         return done(LookupResult(
             query=text, ok=False, reason=PERIOD_UNAVAILABLE,
             metric=spec.metric, label=spec.label,
@@ -672,6 +724,16 @@ async def _by_rules(query: str, accessed: Optional[date] = None) -> LookupResult
 
 
 def to_response_dict(r: LookupResult) -> Dict[str, Any]:
+    suggestions = list(r.suggestions or [])
+    if not r.ok:
+        try:
+            from services import journey
+            # Built from what was recognised in the search: more to the point than the nearest names.
+            near = [{"metric": "", "label": label, "source": "", "example": query}
+                    for label, query in journey.rescue(r.query)]
+            suggestions = near + [s for s in suggestions if s.get("example") not in {n["example"] for n in near}]
+        except Exception:  # noqa: BLE001 — a suggestion is never worth a failed reply
+            pass
     return scrub({
         "query": r.query,
         "ok": r.ok,
@@ -683,7 +745,7 @@ def to_response_dict(r: LookupResult) -> Dict[str, Any]:
         "citations": r.citations,
         "evidence": r.evidence,
         "also": r.also,
-        "suggestions": r.suggestions,
+        "suggestions": suggestions,
         "degraded": r.degraded,
         "model_calls": r.model_calls,
         "elapsed_seconds": r.elapsed_seconds,

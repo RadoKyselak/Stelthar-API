@@ -213,6 +213,8 @@ _SPECS: List[MetricSpec] = [
             metric=metric, label=label, source="BLS", family=USD,
             series_id=series, bls_kind="price", phrases=phrases,
             min_relative_tolerance=0.02, alternate_measure=alt, alternate_band=0.05, notes=note,
+            # A state's price is EIA's (evidence/sources/eia_prices.py); BLS has none.
+            geo_levels=("nation", "state") if metric in ("gas_price", "electricity_price") else ("nation",),
         )
         for metric, label, series, phrases, alt, note in [
             ("gas_price", "Average price of regular unleaded gasoline (per gallon)",
@@ -227,7 +229,7 @@ _SPECS: List[MetricSpec] = [
              "BLS AP series APU000074714, U.S. city average."),
             ("egg_price", "Average price of a dozen grade A large eggs",
              "APU0000708111",
-             ("price of eggs", "egg prices", "egg price", "dozen eggs",
+             ("price of eggs", "egg prices", "egg price", "dozen eggs", "dozen of eggs",
               "carton of eggs", "cost of eggs", "eggs cost", "eggs costs",
               "eggs were", "eggs are", "eggs averaged", "eggs hit"),
              "", "BLS AP series APU0000708111, U.S. city average."),

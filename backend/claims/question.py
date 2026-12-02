@@ -30,7 +30,7 @@ _LEAD = re.compile(
     r"apparently[\s,]+|supposedly[\s,]+|did\s+you\s+know\s+(?:that\s+)?|i\s+think\s+(?:that\s+)?)?", re.I)
 # Chat after it.
 _TAIL = re.compile(
-    r"(?:[\s,]+(?:rn|lol|lmao|tho|though|fr|tbh|ngl|or\s+not|or\s+nah|or\s+no|y/n|yes\s+or\s+no|right|huh|"
+    r"(?:[\s,]+(?:rn|lol|lmao|tho|though|fr|tbh|ngl|or\s+not|or\s+nah|or\s+no|y/n|yes\s+or\s+no|right|huh|yes|correct|"
     r"is\s+(?:this|that)\s+true|true\s+or\s+false))*[\s?!.]*$", re.I)
 _WH = re.compile(r"^(what|whats|what['’]s|how|which|when|where|who|whose|why)\b", re.I)
 _AUX = re.compile(r"^(did|does|do|is|are|was|were|has|have|had)(n['’]?t)?\s+(?:(not)\s+)?(.+)$", re.I)
@@ -96,6 +96,7 @@ _PROPER = (
     (re.compile(r"\b(chips|cares|pact|genius|save|patriot)(\s+and\s+science)?\s+act\b", re.I),
      lambda m: f"{m.group(1).upper()}{' and Science' if m.group(2) else ''} Act"),
     (re.compile(r"\btake it down act\b", re.I), lambda m: "TAKE IT DOWN Act"),
+    (re.compile(r"\bthe ira\b"), lambda m: "the IRA"),
     (re.compile(r"\b(senate|house|congress|democrats?|republicans?|gop)\b"),
      lambda m: m.group(1).upper() if m.group(1) == "gop" else m.group(1).capitalize()),
     (re.compile(r"\b(trump|biden|obama|harris|vance|pence|cheney|gore|bush|clinton|reagan|pelosi|schumer|mcconnell|sanders|"
@@ -105,8 +106,47 @@ _PROPER = (
 )
 
 
+_CIVIC = ("senate", "senator", "senators", "congress", "congressional", "congressman", "congresswoman",
+          "representative", "representatives", "republican", "republicans", "democrat", "democrats", "democratic",
+          "president", "nomination", "nominee", "confirmed", "confirmation", "filibuster", "legislation",
+          "impeachment", "impeached", "acquitted", "unanimous", "unanimously", "appropriations", "shutdown")
+_CIVIC_CUE = re.compile(r"\bvot|\bbill\b|\bact\b|\bpass|\bconfirm|\bnominat|\broll\s*call|\bveto|\blaw\b|\bsign", re.I)
+
+
+def _one_slip(a: str, b: str) -> bool:
+    """One letter added, dropped, changed, or two swapped."""
+    if a == b or abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        diff = [i for i in range(len(a)) if a[i] != b[i]]
+        return len(diff) == 1 or (len(diff) == 2 and diff[1] == diff[0] + 1 and a[diff[0]] == b[diff[1]]
+                                  and a[diff[1]] == b[diff[0]])
+    short, long_ = (a, b) if len(a) < len(b) else (b, a)
+    return any(long_[:i] + long_[i + 1:] == short for i in range(len(long_)))
+
+
+def civic_spelling(text: str) -> str:
+    """"latest sentate vote" -> "latest senate vote": a word about Congress
+    typed with one slip, in a line that is about a vote or a bill."""
+    if not _CIVIC_CUE.search(text or ""):
+        return text
+
+    def fix(m):
+        w = m.group(0)
+        low = w.lower()
+        if len(low) < 5 or low in _CIVIC:
+            return w
+        hits = [c for c in _CIVIC if c[0] == low[0] and _one_slip(low, c)]
+        if len(hits) != 1:
+            return w
+        right = hits[0]
+        return right.capitalize() if w[0].isupper() else right
+    return re.sub(r"[A-Za-z]+", fix, text)
+
+
 def proper(text: str) -> str:
     """"the fda", "the chips act", "senate": as the record readers expect them."""
+    text = civic_spelling(text)
     for rx, fix in _PROPER:
         text = rx.sub(fix, text)
     return text

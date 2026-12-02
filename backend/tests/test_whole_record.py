@@ -268,3 +268,27 @@ def test_a_hedged_rate_is_still_held_to_its_digits(text, verdict):
                    geography=Geography.national(), source="BLS", source_url="https://data.bls.gov/",
                    series_id="LNU04000000", raw_value="3.6", extra={})
     assert assess(parse_claim(text), [dp]).verdict == verdict
+
+
+async def test_when_a_level_was_first_reached(monkeypatch):
+    quarters = [(date(2021, 1, 1), 28.1e6), (date(2021, 4, 1), 28.5e6), (date(2021, 7, 1), 28.4e6),
+                (date(2021, 10, 1), 29.6e6), (date(2022, 1, 1), 30.4e6), (date(2022, 4, 1), 30.6e6)]
+    _series(monkeypatch, GFDEBTN=quarters)
+
+    async def today(year=None, month=None):
+        return SimpleNamespace(observed=SimpleNamespace(record_date="2026-11-27"),
+                               quantity=SimpleNamespace(magnitude=40.8e12))
+    monkeypatch.setattr(whole_record, "_debt", today)
+    late = await _check("national debt didnt hit 30 trillion til 2024")
+    right = await _check("The national debt first passed $30 trillion in 2022")
+    assert late.verdict == CONTRADICTED and "first reached $30.00 trillion in Q1 2022" in late.headline, late.headline
+    assert right.verdict == SUPPORTED
+    # ... and the ordinary check no longer reads it as "was not $30 trillion in 2024"
+    assert "first reached" in parse_claim("The national debt didn't hit $30 trillion until 2024").structured_blocker
+
+
+async def test_a_daily_price_keeps_its_peak(monkeypatch):
+    days = [(date(2008, 7, 1) + timedelta(days=i), v) for i, v in enumerate([140.0, 141.0, 145.3, 139.0, 120.0, 95.0, 60.0])]
+    _series(monkeypatch, DCOILWTICO=days)
+    v = await _check("has oil ever been over $140 a barrel")
+    assert v.verdict == SUPPORTED and "$145.30, on July 3, 2008" in v.headline, v.headline

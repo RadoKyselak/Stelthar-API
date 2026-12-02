@@ -44,6 +44,7 @@ from evidence.sources import (OUTAGES, SourceUnavailable, agency_names, down_mes
 from evidence.sources import bea as bea_source
 from evidence.sources import bls as bls_source
 from evidence.sources import census as census_source
+from evidence.sources import eia_prices
 from evidence.sources import treasury as treasury_source
 from evidence.sources import usaspending as usaspending_source
 
@@ -92,12 +93,18 @@ class VerificationV2:
     next: List[Dict[str, str]] = field(default_factory=list)
     # When the words fit several records: [{"label", "query"}], each a check of its own.
     choices: List[Dict[str, str]] = field(default_factory=list)
+    # One thing to ask the reader first: {"kind": "state", "query"} for "my senators".
+    ask: Optional[Dict[str, str]] = None
 
 
 async def fetch_structured(parsed: ParsedClaim) -> List[Datapoint]:
     """Dispatch to the right free government API. No model call."""
     spec: MetricSpec = parsed.metric
     year = parsed.year
+
+    if eia_prices.serves(spec, parsed.geography):
+        # A state's gasoline or electricity price: EIA's, not BLS's U.S. average.
+        return await eia_prices.fetch(spec, parsed.geography, year, parsed.month)
 
     if spec.source == "TREASURY":
         if spec.treasury_metric in ("deficit", "receipts", "outlays"):
@@ -245,6 +252,8 @@ def _alternate_measure_applies(parsed: ParsedClaim, v: Verdict) -> bool:
         return False
     if parsed.comparator == "not equal":
         return False        # the claim denies the very figure the agency reports
+    if eia_prices.serves(spec, parsed.geography):
+        return False        # a state's price has one official measure, EIA's
     if v.relative_delta is None:
         return False
     return abs(v.relative_delta) <= spec.alternate_band
@@ -393,9 +402,39 @@ def _grounded_to_result(
         parsed=_parsed_summary(parsed),
         search_suggestions_html=g.search_suggestions_html or None,
         notes=[f"search queries: {', '.join(g.search_queries)}"] if g.search_queries else [],
-        reported={"value": g.official_value or "", "period": g.period or "",
-                  "source_org": g.source_org or "", "explanation": g.explanation or ""},
+        reported=_reported(g),
     )
+
+
+def _reported(g: GroundedAnswer) -> Dict[str, str]:
+    out = {"value": g.official_value or "", "period": g.period or "",
+           "source_org": g.source_org or "", "explanation": g.explanation or ""}
+    if g.catch is not None:         # the search was asked, and said whether there is one
+        out["catch"] = g.catch
+    return out
+
+
+def _rests_on(g: GroundedAnswer, dp) -> bool:
+    """Whether the search's answer came from the publisher of this figure. A
+    figure the rules fetched first is shown beside a search answer only then:
+    the federal minimum wage is not the source of an answer read from
+    California's code, however alike the words."""
+    from evidence.citation import agency_name, agency_short
+    extra = dp.extra or {}
+    names = set()
+    for whole in (agency_name(dp.source), agency_short(dp.source), extra.get("original_source"),
+                  extra.get("publisher"), extra.get("publisher_short")):
+        for part in re.split(r",| and (?=U\.S\.)", whole or ""):      # "U.S. Department of Labor, Wage and Hour Division"
+            names.add(re.sub(r"^\s*(?:the\s+)?(?:U\.S\.|US|United States)\s+", "", part))
+    said = f"{g.source_org} {g.source_title}".lower()
+    host = _host_of(g.source_url)
+    for n in names:
+        n = (n or "").strip().lower()
+        if len(n) < 3 or n in ("fred", "unknown", "unknown source"):
+            continue
+        if n in said or (" " not in n and n in host.split(".")):
+            return True
+    return False
 
 
 # Which way a verdict points, for comparing with a published fact-check's
@@ -464,7 +503,9 @@ def _graded_result(claim: str, parsed: ParsedClaim, g: GroundedAnswer, verdict: 
                 caveats.append(f"This rests on {_host_of(g.source_url)}, the subject's own site; "
                                f"no government record of it was found.")
             else:
-                caveats.append(f"Checked against {who}, not the agency that publishes the figure.")
+                caveats.append(f"Checked against {who}, not the agency that publishes the figure."
+                               if states_figure else
+                               f"Checked against {who}, not the government's own record.")
         if disagree:
             f = disagree[0]
             confidence = MEDIUM if confidence == HIGH else confidence
@@ -489,8 +530,7 @@ def _graded_result(claim: str, parsed: ParsedClaim, g: GroundedAnswer, verdict: 
         parsed=_parsed_summary(parsed),
         search_suggestions_html=g.search_suggestions_html or None,
         notes=[f"search queries: {', '.join(g.search_queries)}"] if g.search_queries else [],
-        reported={"value": g.official_value or "", "period": g.period or "",
-                  "source_org": g.source_org or "", "explanation": g.explanation or ""},
+        reported=_reported(g),
     )
 
 
@@ -926,7 +966,8 @@ async def _reached_in_year(parsed: ParsedClaim, base: Verdict) -> Optional[Verdi
     spec = parsed.metric
     if (spec is None or spec.source != "BLS" or spec.bls_kind not in ("rate", "cpi_yoy", "price")
             or parsed.year is None or parsed.month is not None or parsed.quarter is not None
-            or parsed.claimed_value is None or parsed.is_trend_claim or not base.evidence):
+            or parsed.claimed_value is None or parsed.is_trend_claim or not base.evidence
+            or eia_prices.serves(spec, parsed.geography)):     # twelve EIA requests is too slow
         return None
     reached = bool(_REACHED_RE.search(parsed.text))
     # A 12-month change has two official readings for a year: the change in
@@ -1087,11 +1128,33 @@ async def verify(claim: str, allow_grounding: bool = True,
             v.headline = f"{'Yes' if v.verdict == SUPPORTED else 'No'}. {v.headline}"
     for wrong, right in typos:
         v.caveats = [f"Read \u201c{wrong}\u201d as \u201c{right}\u201d."] + list(v.caveats)
+    found = {}
+    try:
+        from services import depth
+        found = await depth.analyse(whole, v)
+        note = depth.reading_note(found.get("stress"), v)
+        if note and note not in v.caveats:
+            v.caveats = list(v.caveats) + [note]
+    except Exception:  # noqa: BLE001 — an extra is never worth a failed answer
+        logger.exception("Depth analysis failed for %r", (claim or "")[:80])
     try:
         from services import journey
         v.next = journey.next_steps((claim or "").strip(), v)
+        # What the record does support comes first among the next checks: each is a claim this check marks Supported.
+        true_instead = [{"label": r["statement"].rstrip("."), "query": r["statement"], "kind": "repair"}
+                        for r in (found.get("repairs") or [])[:2]]
+        if true_instead:
+            v.next = (true_instead + [n for n in v.next if n["query"] not in {t["query"] for t in true_instead}])[:3]
     except Exception:  # noqa: BLE001 — a next step is never worth a failed answer
         logger.exception("Next steps failed for %r", (claim or "")[:80])
+    # "How did my senators vote on it": the Senate's record is the answer so
+    # far; whose two seats to pick out, only the reader can say. The card asks.
+    from services import votes as votes_
+    asked_as = (claim or "").strip()
+    if votes_.asks_whose_senators(asked_as) and any(c.get("kind") == "chamber" and c.get("chamber") == "Senate"
+                                                    for c in v.charts):
+        v.ask = {"kind": "state", "query": asked_as[:400],
+                 "label": "Which state is yours? It is kept on this device only, and sent only as part of your question."}
     return v
 
 
@@ -1239,6 +1302,18 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
                 notes=["degraded: internal error in structured lookup"],
             )
 
+        if not evidence:
+            why = await eia_prices.no_series(parsed.metric, parsed.geography)
+            if why and allow_grounding and parsed.claimed_value is not None:
+                # A figure is claimed and EIA has none for that state: the search may find another source's.
+                blocked, structured_ran = GEOGRAPHY_UNSUPPORTED, False
+            elif why:
+                # Oregon's gasoline: EIA surveys nine states, and a region's average is not a state's.
+                return VerificationV2(
+                    claim=text, verdict=NO_VERDICT, confidence=LOW, headline=why, reason=GEOGRAPHY_UNSUPPORTED,
+                    tier=TIER_NONE, elapsed_seconds=round(time.monotonic() - started, 2),
+                    parsed=_parsed_summary(parsed), notes=["EIA publishes no series for that state; no model call"])
+
         if evidence:
             base = assess(parsed, evidence)
             denies = parsed.comparator == "not equal"
@@ -1330,15 +1405,21 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
             # Otherwise fall through — grounding may still resolve it, and the
             # structured figure is carried along as context.
             hint = (
-                f"An official figure was retrieved but did not settle the claim: "
-                f"{verdict.headline}"
+                f"A national figure with a similar name was retrieved and did not settle the "
+                f"claim: {verdict.headline} Use it only if the claim is about that same "
+                f"figure; if the claim is about something else (a state or local law, another "
+                f"program), ignore it and find the record the claim is about."
             )
             if allow_grounding:
                 g = await _safe_ground(text, hint, client_ip, parsed.metric is not None, said_on)
                 if g.ok:
                     result = _grounded_to_result(text, parsed, g, started)
                     if not near_miss or result.verdict == SUPPORTED:
-                        result.evidence = [d.to_dict() for d in verdict.evidence]
+                        # The figure fetched first is shown as a source only
+                        # when the answer rests on its publisher, or when the
+                        # search settled nothing and it is all there is.
+                        if result.verdict == NO_VERDICT or any(_rests_on(g, d) for d in verdict.evidence):
+                            result.evidence = [d.to_dict() for d in verdict.evidence]
                         result.notes.append("structured lookup ran first and did not settle it")
                         return result
                 if near_miss:

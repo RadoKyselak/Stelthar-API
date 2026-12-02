@@ -170,7 +170,7 @@ async def test_reliable_page_alone_is_medium(monkeypatch):
     fake(monkeypatch, response(WI_ANSWER, [POLITIFACT]))
     v = await run(WI, leads=[])
     assert v.verdict == verify_v2.CONTRADICTED and v.confidence == verify_v2.MEDIUM
-    assert any("not the agency" in c for c in v.caveats)
+    assert any("not the government's own record" in c for c in v.caveats)
 
 
 async def test_reliable_page_and_agreeing_fact_check_is_high(monkeypatch):
