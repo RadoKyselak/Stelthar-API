@@ -77,7 +77,9 @@ class TestBackground:
         assert 'CACHE_KEY = "stelthar_cache_v3"' in BG
 
     def test_version(self):
-        assert json.loads((EXT / "manifest.json").read_text())["version"] == "2.4.0"
+        # Any release number the store accepts: bumping it must not fail the tests.
+        version = json.loads((EXT / "manifest.json").read_text())["version"]
+        assert [p.isdigit() for p in version.split(".")] == [True] * 3 and tuple(map(int, version.split("."))) >= (2, 4, 0)
 
 
 @node
