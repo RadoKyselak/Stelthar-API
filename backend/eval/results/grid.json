@@ -2,77 +2,77 @@
  "wrong": 0,
  "declined": 27,
  "wrong_rate": 0.0,
- "cells": 784,
- "cells_without_a_figure": 52,
- "cases": 17641,
- "passed": 17614,
+ "cells": 788,
+ "cells_without_a_figure": 48,
+ "cases": 18058,
+ "passed": 18031,
  "accuracy": 0.9985,
- "seconds": 277.3,
+ "seconds": 343.0,
  "by_transform": [
   [
    "under_low",
-   209,
-   222
+   212,
+   225
   ],
   [
    "between_out",
-   208,
-   219
+   211,
+   222
   ],
   [
    "over_high",
-   219,
-   222
+   222,
+   225
   ],
   [
    "alias",
-   4031,
-   4031
+   4298,
+   4298
   ],
   [
    "between_in",
-   219,
-   219
+   222,
+   222
   ],
   [
    "exact",
-   1781,
-   1781
+   1805,
+   1805
   ],
   [
    "hedged",
-   908,
-   908
+   920,
+   920
   ],
   [
    "hedged_wrong",
-   444,
-   444
+   450,
+   450
   ],
   [
    "named",
-   222,
-   222
+   225,
+   225
   ],
   [
    "not_exact",
-   222,
-   222
+   225,
+   225
   ],
   [
    "not_wrong",
-   222,
-   222
+   225,
+   225
   ],
   [
    "number_format",
-   774,
-   774
+   786,
+   786
   ],
   [
    "over_low",
-   222,
-   222
+   225,
+   225
   ],
   [
    "passage",
@@ -81,18 +81,18 @@
   ],
   [
    "period_format",
-   1653,
-   1653
+   1675,
+   1675
   ],
   [
    "place_format",
-   1358,
-   1358
+   1379,
+   1379
   ],
   [
    "present",
-   265,
-   265
+   270,
+   270
   ],
   [
    "present_wrong",
@@ -116,50 +116,50 @@
   ],
   [
    "typing",
-   1362,
-   1362
+   1380,
+   1380
   ],
   [
    "under_high",
-   222,
-   222
+   225,
+   225
   ],
   [
    "wrong",
-   222,
-   222
+   225,
+   225
   ]
  ],
  "by_template": [
   [
    "attributed",
-   227,
-   227
+   230,
+   230
   ],
   [
    "bare",
-   227,
-   227
+   230,
+   230
   ],
   [
    "came_in",
-   227,
-   227
+   230,
+   230
   ],
   [
    "front",
-   227,
-   227
+   230,
+   230
   ],
   [
    "percent_word",
-   126,
-   126
+   129,
+   129
   ],
   [
    "plain",
-   227,
-   227
+   230,
+   230
   ],
   [
    "possessive",
@@ -168,40 +168,40 @@
   ],
   [
    "quoted",
-   227,
-   227
+   230,
+   230
   ],
   [
    "stood",
-   227,
-   227
+   230,
+   230
   ]
  ],
  "by_variant": [
   [
    "hedged: about",
-   227,
-   227
+   230,
+   230
   ],
   [
    "hedged: approximately",
-   227,
-   227
+   230,
+   230
   ],
   [
    "hedged: around",
-   227,
-   227
+   230,
+   230
   ],
   [
    "hedged: roughly",
-   227,
-   227
+   230,
+   230
   ],
   [
    "number_format: % spaced",
-   126,
-   126
+   129,
+   129
   ],
   [
    "number_format: M",
@@ -240,18 +240,18 @@
   ],
   [
    "number_format: pct",
-   126,
-   126
+   129,
+   129
   ],
   [
    "number_format: per cent",
-   126,
-   126
+   129,
+   129
   ],
   [
    "number_format: percent",
-   126,
-   126
+   129,
+   129
   ],
   [
    "number_format: tn",
@@ -275,13 +275,13 @@
   ],
   [
    "period_format: (2023)",
-   145,
-   145
+   147,
+   147
   ],
   [
    "period_format: 6/2022",
-   76,
-   76
+   77,
+   77
   ],
   [
    "period_format: FY 2023",
@@ -300,43 +300,43 @@
   ],
   [
    "period_format: Jun 2022",
-   76,
-   76
+   77,
+   77
   ],
   [
    "period_format: Jun. 2022",
-   76,
-   76
+   77,
+   77
   ],
   [
    "period_format: June of 2022",
-   76,
-   76
+   77,
+   77
   ],
   [
    "period_format: June, 2022",
-   76,
-   76
+   77,
+   77
   ],
   [
    "period_format: as of June 2022",
-   76,
-   76
+   77,
+   77
   ],
   [
    "period_format: back in 2023",
-   145,
-   145
+   147,
+   147
   ],
   [
    "period_format: during 2023",
-   145,
-   145
+   147,
+   147
   ],
   [
    "period_format: during June 2022",
-   76,
-   76
+   77,
+   77
   ],
   [
    "period_format: fiscal 2023",
@@ -345,23 +345,23 @@
   ],
   [
    "period_format: for 2023",
-   145,
-   145
+   147,
+   147
   ],
   [
    "period_format: for June 2022",
-   76,
-   76
+   77,
+   77
   ],
   [
    "period_format: for all of 2023",
-   145,
-   145
+   147,
+   147
   ],
   [
    "period_format: in the year 2023",
-   145,
-   145
+   147,
+   147
   ],
   [
    "period_format: the 2023 fiscal year",
@@ -370,8 +370,8 @@
   ],
   [
    "period_format: throughout 2023",
-   145,
-   145
+   147,
+   147
   ],
   [
    "place_format: TX",
@@ -385,8 +385,8 @@
   ],
   [
    "place_format: across the country",
-   161,
-   161
+   164,
+   164
   ],
   [
    "place_format: for Texas",
@@ -395,33 +395,33 @@
   ],
   [
    "place_format: in America",
-   161,
-   161
+   164,
+   164
   ],
   [
    "place_format: in the U.S.",
-   161,
-   161
+   164,
+   164
   ],
   [
    "place_format: in the US",
-   161,
-   161
+   164,
+   164
   ],
   [
    "place_format: in the United States",
-   161,
-   161
+   164,
+   164
   ],
   [
    "place_format: nationally",
-   161,
-   161
+   164,
+   164
   ],
   [
    "place_format: nationwide",
-   161,
-   161
+   164,
+   164
   ],
   [
    "place_format: the state of",
@@ -430,28 +430,28 @@
   ],
   [
    "present: is",
-   53,
-   53
+   54,
+   54
   ],
   [
    "present: is currently",
-   53,
-   53
+   54,
+   54
   ],
   [
    "present: now stands at",
-   53,
-   53
+   54,
+   54
   ],
   [
    "present: right now",
-   53,
-   53
+   54,
+   54
   ],
   [
    "present: today",
-   53,
-   53
+   54,
+   54
   ],
   [
    "state: front",
@@ -470,33 +470,33 @@
   ],
   [
    "typing: double_spaces",
-   227,
-   227
+   230,
+   230
   ],
   [
    "typing: exclaimed",
-   227,
-   227
+   230,
+   230
   ],
   [
    "typing: lowercase",
-   227,
-   227
+   230,
+   230
   ],
   [
    "typing: prefixed",
-   227,
-   227
+   230,
+   230
   ],
   [
    "typing: trailing_sentence",
-   227,
-   227
+   230,
+   230
   ],
   [
    "typing: uppercase",
-   227,
-   227
+   230,
+   230
   ]
  ],
  "by_metric": [
@@ -534,6 +534,11 @@
    "core_inflation_rate",
    169,
    169
+  ],
+  [
+   "cpi_car_insurance",
+   417,
+   417
   ],
   [
    "cpi_electricity",
@@ -1072,30 +1077,6 @@
    "metric": "electricity_price",
    "place": "Puerto Rico",
    "period": "in 2023",
-   "why": "no figure (data_not_published_for_that_period)"
-  },
-  {
-   "metric": "cpi_car_insurance",
-   "place": "",
-   "period": "in 2023",
-   "why": "no figure (source_unavailable)"
-  },
-  {
-   "metric": "cpi_car_insurance",
-   "place": "",
-   "period": "in 2019",
-   "why": "no figure (source_unavailable)"
-  },
-  {
-   "metric": "cpi_car_insurance",
-   "place": "",
-   "period": "in June 2022",
-   "why": "no figure (source_unavailable)"
-  },
-  {
-   "metric": "cpi_car_insurance",
-   "place": "",
-   "period": "",
    "why": "no figure (source_unavailable)"
   }
  ],

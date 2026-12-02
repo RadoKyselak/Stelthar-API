@@ -52,7 +52,7 @@
   "label": "Accurate when published",
   "text": "Claim says 14.7%. BLS reports 14.8% for April 2020. Unemployment rate for April 2020 was first published as 14.7% (May 12, 2020 archive), which the claim matches; it has since been revised to 14.8%.",
   "choices": 0,
-  "chart": "ruler+trend",
+  "chart": "ruler",
   "grade": "right"
  },
  {
@@ -94,7 +94,7 @@
   "label": "Supported",
   "text": "Claim says more than $6. BLS reports $6.227 for March 2025.",
   "choices": 0,
-  "chart": "ruler+trend",
+  "chart": "ruler",
   "grade": "right"
  },
  {
@@ -178,7 +178,7 @@
   "label": "Accurate when published",
   "text": "Claim says 3.4%. BLS reports 3.5% for January 2023. Unemployment rate for January 2023 was first published as 3.4% (February 12, 2023 archive), which the claim matches; it has since been revised to 3.5%.",
   "choices": 0,
-  "chart": "ruler+trend",
+  "chart": "ruler",
   "grade": "right"
  },
  {
@@ -290,7 +290,7 @@
   "label": "Contradicted",
   "text": "Claim says more than 20%. BLS reports 8.1% for 2020.",
   "choices": 0,
-  "chart": "ruler+trend",
+  "chart": "ruler",
   "grade": "right"
  },
  {
@@ -304,7 +304,7 @@
   "label": "Contradicted",
   "text": "Claim says 12%. BLS reports 8.0% for 2022.",
   "choices": 0,
-  "chart": "ruler+trend",
+  "chart": "ruler",
   "grade": "right"
  },
  {
@@ -332,7 +332,7 @@
   "label": "Contradicted",
   "text": "Claim says $15. The Labor Department reports $7.25 for 2021.",
   "choices": 0,
-  "chart": "ruler+trend",
+  "chart": "ruler",
   "grade": "right"
  },
  {
@@ -402,7 +402,7 @@
   "label": "Contradicted",
   "text": "Claim says $10. BLS reports $4.252 for 2025.",
   "choices": 0,
-  "chart": "ruler+trend",
+  "chart": "ruler",
   "grade": "right"
  },
  {

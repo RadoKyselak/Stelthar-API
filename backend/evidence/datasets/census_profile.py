@@ -602,6 +602,7 @@ async def fetch(c: Candidate, year: int, geo: Optional[Geography],
     label = c.meta.get("label", "")
     family, scale = _family(c.units, label)
     name = row.get("NAME") or (geo.name if geo else "United States")
+    name = re.sub(r"^ZCTA5 (?=\d{5}$)", "ZIP Code ", name)
     geography = geo if geo is not None else Geography.national()
     if geography.level in ("place", "county", "metro", "zcta"):
         geography = Geography(name=name, level=geography.level, fips=geography.fips)

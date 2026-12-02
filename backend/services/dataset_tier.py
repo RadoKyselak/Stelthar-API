@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from typing import List, Optional, Set
 
 import config
+from claims.geography import Geography
 from claims.parser import ParsedClaim, income_band
 from claims.verdict import CONTRADICTED, HIGH, MEDIUM, MOSTLY_ACCURATE, NO_VERDICT, assess
 from config import logger
@@ -142,6 +143,25 @@ async def _find(geo, text: str, levels=("place", "county", "metro")):
     return None
 
 
+async def _neighborhood(name: str):
+    """(ZIP Code area, survey, note) for "Northridge, California": a part of a
+    city the Census Bureau does not publish on its own. Needs the state.
+    For a median or a rate only: a ZIP Code area's population is not a neighborhood's."""
+    from claims.geography import USPS, _state_from
+    from evidence.sources import neighborhood
+    head, _, tail = (name or "").rpartition(", ")
+    state = _state_from(tail) if head else ""
+    usps = next((k for k, v in USPS.items() if v.lower() == state), "") if state else ""
+    found = await neighborhood.zip_area(head, usps) if usps else None
+    if found is None:
+        return None
+    z, city = found
+    part = f", part of {city}," if city and city.lower() != head.lower() else ""
+    return (Geography(name=f"ZIP Code {z}", level="zcta", fips=z), "acs5",
+            f"Census publishes no figure for {head}{part} itself. This is ZIP Code {z}, where the USGS map "
+            f"places it; {head} may reach into others.")
+
+
 # Why local_datapoints found nothing. Each needs a different message.
 NO_LOCAL_SERIES = "no_local_series"   # not published below national/state level
 PLACE_NOT_FOUND = "place_not_found"   # no Census place by that name
@@ -211,7 +231,8 @@ async def local_datapoints(text: str, parsed: ParsedClaim, census: bool = True,
             else:
                 lv = geo.level if geo.level != "unknown" else None
                 if forgiving:
-                    got = await census_profile.locate_forgiving(geo.name, y, text, lv)
+                    got = (await census_profile.locate_forgiving(geo.name, y, text, lv)
+                           or (await _neighborhood(geo.name) if c.units != "count" else None))
                     if got is not None:
                         g, survey, note = got
                 else:

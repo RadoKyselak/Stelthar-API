@@ -23,7 +23,7 @@
    6
   ]
  },
- "seconds": 2.9,
+ "seconds": 4.6,
  "charts": 25,
  "rows": [
   {
@@ -143,7 +143,7 @@
    "label": "Contradicted",
    "text": "No. Claim says 10%. BLS reports 3.6% for 2023.",
    "choices": 0,
-   "chart": "ruler+trend",
+   "chart": "ruler",
    "ok": true
   },
   {
@@ -209,7 +209,7 @@
    "label": "Supported",
    "text": "Yes. Claim says more than 7%. Freddie Mac reports 7.62% for October 2023.",
    "choices": 0,
-   "chart": "ruler+trend",
+   "chart": "ruler",
    "ok": true
   },
   {

@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
 from claims import verdict as V
+from utils.today import today
 from evidence.citation import (
     _READABLE_PAGES, agency_name, agency_short, clean_basis, dataset_name, identifier,
 )
@@ -342,7 +343,7 @@ def _web_citation(web: List[Dict[str, Any]], reported: Dict[str, str]):
     # model's own wording of a publisher or period is not citable.
     s = next((x for x in web if x["official"]), web[0])
     body = f"“{s['title']}.” {s['domain']}."
-    tail = f" (accessed {_long_date(date.today().isoformat())})."
+    tail = f" (accessed {_long_date(today().isoformat())})."
     plain = f"{body} {s['url']}{tail}"
     html = (f'{escape(body)} <a href="{escape(s["url"], quote=True)}">{escape(s["url"])}</a>'
             f"{escape(tail)}")
@@ -627,6 +628,6 @@ def build_display(v) -> Dict[str, Any]:
         "citation_html": citation_html,
         "share_text": _share_text(label, v, comparisons, citation.split("\n")[0] if citation else ""),
         "share_url": share_url(v.claim) if status == "ok" else "",
-        "checked_on": date.today().isoformat(),
+        "checked_on": today().isoformat(),
         "fact_checks": list(getattr(v, "fact_checks", None) or [])[:3],
     }

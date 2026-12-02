@@ -30,6 +30,7 @@ def clean(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "AI_MAX_CALLS_PER_DAY", 100)
     monkeypatch.setattr(config, "AI_MAX_CALLS_PER_CLIENT_PER_DAY", 10)
     monkeypatch.setattr(config, "AI_MAX_SPEND_USD_PER_DAY", 1.00)
+    monkeypatch.setattr(config, "AI_RAISED_DAYS", ())      # the cap under test, not a temporary raise
     monkeypatch.setattr(config, "AI_MAX_SEARCHES_PER_CALL", 2)
     monkeypatch.setattr(config, "AI_MAX_OUTPUT_TOKENS", 1500)
     monkeypatch.setattr(config, "AI_MAX_CLAIM_CHARS", 300)
