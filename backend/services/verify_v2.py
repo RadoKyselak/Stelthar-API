@@ -1099,6 +1099,52 @@ def as_said(text: str, said_on) -> Optional[tuple]:
     return f"{text.rstrip(' .!?')} in {period}", period
 
 
+def _named_headline(dp) -> str:
+    from claims.verdict import _long_date
+    from evidence.citation import agency_short
+    from evidence.datapoint import POINT_IN_TIME
+    where = "" if dp.geography.level == "nation" else f" in {dp.geography.name}"
+    if dp.observed.kind == POINT_IN_TIME and dp.observed.record_date:
+        when = f"as of {_long_date(dp.observed.record_date)}"
+    else:
+        when = f"for {dp.observed.describe(short=True)}"
+    return f"{dp.label}{where}: {dp.display_value()} {when}, according to {agency_short(dp.source)}."
+
+
+async def _named_local(text: str, parsed: ParsedClaim, started: float) -> Optional[VerificationV2]:
+    """"median household income in Pasadena CA": a figure named for a city,
+    county, ZIP code or neighborhood. The Census Bureau's own figure answers
+    it, as a lookup does, free; a paid search could only look for the page."""
+    from services import dataset_tier
+    from services.lookup import _titled, _with_state, reads_as_claim
+    geo = parsed.geography
+    if geo is not None and geo.level == "zcta" and parsed.claimed_value is not None \
+            and str(int(parsed.claimed_value.magnitude)).zfill(5) == geo.fips:
+        parsed = replace(parsed, claimed_value=None)        # the ZIP Code itself, read as a figure
+    if (parsed.metric is None or parsed.claimed_value is not None or geo is None or not geo.name
+            or geo.level not in ("place", "county", "metro", "zcta", "unknown")
+            or parsed.year_is_future or len(text.split()) > 12 or reads_as_claim(text)):
+        return None
+    if geo.level == "unknown":
+        geo = replace(geo, name=_titled(_with_state(geo.name)))
+    try:
+        dps, note = await dataset_tier.local_datapoints(text, replace(parsed, geography=geo), forgiving=True)
+    except SourceUnavailable:
+        return None
+    if not dps:
+        return None
+    judged = replace(parsed, geography=dps[0].geography)
+    verdict = assess(judged, dps)
+    if verdict.verdict != NO_VERDICT or verdict.reason != NO_VALUE_IN_CLAIM or not verdict.evidence:
+        return None
+    named = _verdict_to_result(text, judged, verdict, started)
+    named.headline = _named_headline(verdict.evidence[0])
+    if note:
+        named.caveats = [note] + list(named.caveats)
+    named.notes.append("names a local figure: the official figure, no model call")
+    return named
+
+
 async def verify(claim: str, allow_grounding: bool = True,
                  client_ip: Optional[str] = None, said_on=None) -> VerificationV2:
     """Verify a claim. Never raises; every failure becomes a stated reason.
@@ -1379,16 +1425,7 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
                     # made. The official figure is the answer; a paid search
                     # could only say there is nothing to judge.
                     named = _verdict_to_result(text, parsed, verdict, started)
-                    from evidence.citation import agency_short
-                    dp = verdict.evidence[0]
-                    where = "" if dp.geography.level == "nation" else f" in {dp.geography.name}"
-                    from claims.verdict import _long_date
-                    from evidence.datapoint import POINT_IN_TIME
-                    if dp.observed.kind == POINT_IN_TIME and dp.observed.record_date:
-                        when = f"as of {_long_date(dp.observed.record_date)}"
-                    else:
-                        when = f"for {dp.observed.describe(short=True)}"
-                    named.headline = f"{dp.label}{where}: {dp.display_value()} {when}, according to {agency_short(dp.source)}."
+                    named.headline = _named_headline(verdict.evidence[0])
                     named.notes.append("names a figure rather than stating one: the official figure, "
                                        "no model call")
                     return await _with_trend(named, parsed, verdict)
@@ -1446,6 +1483,9 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
         unresolved_reason = blocked or NO_SERIES
         unresolved_headline = "None of the official data series we check covers this claim."
 
+    local = await _named_local(text, parsed, started)
+    if local is not None:
+        return local
     down = list(OUTAGES.get() or [])
     if not allow_grounding:
         if down:

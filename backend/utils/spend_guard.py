@@ -197,6 +197,15 @@ class Reservation:
     message: str = ""         # why it was refused (for the user)
 
 
+def daily_cap() -> float:
+    """Today's dollar cap: the set one, or the raised one on its few days. A
+    cap of 0 (the off switch) is never raised."""
+    cap = config.AI_MAX_SPEND_USD_PER_DAY
+    if cap > 0 and _day().replace("-", "") in config.AI_RAISED_DAYS:
+        return max(cap, config.AI_RAISED_SPEND_USD_PER_DAY)
+    return cap
+
+
 async def reserve(client_ip: Optional[str]) -> Reservation:
     """Ask for permission to make ONE AI call. Counts it if allowed."""
     if config.AI_MAX_CALLS_PER_DAY <= 0 or config.AI_MAX_SPEND_USD_PER_DAY <= 0:
@@ -205,7 +214,7 @@ async def reserve(client_ip: Optional[str]) -> Reservation:
     day = _day()
     try:
         spent_usd = (await store.get(f"ai:{day}:spend_micro")) / 1e6
-        if spent_usd + worst_case_call_cost() > config.AI_MAX_SPEND_USD_PER_DAY:
+        if spent_usd + worst_case_call_cost() > daily_cap():
             return Reservation(False, "daily_spend_cap",
                                "Today's search budget is used up. Exact-figure checks still work.")
         calls = await store.incr(f"ai:{day}:calls")
@@ -244,7 +253,7 @@ async def reserve_pick(client_ip: Optional[str]) -> Reservation:
     day = _day()
     try:
         spent_usd = (await store.get(f"ai:{day}:spend_micro")) / 1e6
-        if spent_usd + worst_case_pick_cost() > config.AI_MAX_SPEND_USD_PER_DAY:
+        if spent_usd + worst_case_pick_cost() > daily_cap():
             return Reservation(False, "daily_spend_cap", "Today's search budget is used up.")
         calls = await store.incr(f"ai:{day}:pick_calls")
         if calls > config.AI_PICK_MAX_CALLS_PER_DAY:
@@ -282,7 +291,7 @@ async def reserve_finder(client_ip: Optional[str]) -> Reservation:
     day = _day()
     try:
         spent_usd = (await store.get(f"ai:{day}:spend_micro")) / 1e6
-        if spent_usd + worst_case_finder_cost() > config.AI_MAX_SPEND_USD_PER_DAY:
+        if spent_usd + worst_case_finder_cost() > daily_cap():
             return Reservation(False, "daily_spend_cap", "Today's search budget is used up.")
         calls = await store.incr(f"ai:{day}:finder_calls")
         if calls > config.AI_FINDER_MAX_CALLS_PER_DAY:
@@ -322,7 +331,7 @@ async def status() -> Dict[str, object]:
         "limit_store": store.kind,
         "max_calls_per_day": config.AI_MAX_CALLS_PER_DAY,
         "max_calls_per_client_per_day": config.AI_MAX_CALLS_PER_CLIENT_PER_DAY,
-        "max_spend_usd_per_day": config.AI_MAX_SPEND_USD_PER_DAY,
+        "max_spend_usd_per_day": daily_cap(),
         "worst_case_usd_per_call": round(worst_case_call_cost(), 4),
     }
     try:

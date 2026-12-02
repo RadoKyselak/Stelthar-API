@@ -36,6 +36,8 @@ ergonomic point — a citation that arrives unlinked has to be rebuilt by hand.
 """
 import re
 from datetime import date
+
+from utils.today import today
 from html import escape
 from typing import Dict, Optional
 
@@ -239,7 +241,7 @@ def _short_attribution(dp: Datapoint, basis: str) -> str:
 
 def render(dp: Datapoint, accessed: Optional[date] = None) -> Dict[str, str]:
     """Every citation form for one datapoint, ready to put on a clipboard."""
-    accessed = accessed or date.today()
+    accessed = accessed or today()
     value = dp.display_value()
     basis = clean_basis(dp.observed.basis or "")
     attribution = _short_attribution(dp, basis)

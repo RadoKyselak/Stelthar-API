@@ -6,6 +6,7 @@ from typing import Optional
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from config import logger
+from utils.today import ZONE
 
 request_id_var: ContextVar[Optional[str]] = ContextVar("request_id", default=None)
 request_start_time_var: ContextVar[Optional[float]] = ContextVar("request_start_time", default=None)
@@ -28,6 +29,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         request_id = _resolve_request_id(request)
         request_id_var.set(request_id)
+        ZONE.set((request.headers.get("x-vercel-ip-timezone") or "")[:64])
         
         start_time = time.time()
         request_start_time_var.set(start_time)

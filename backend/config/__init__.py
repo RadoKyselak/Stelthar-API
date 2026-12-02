@@ -133,6 +133,10 @@ AI_REQUEST_TIMEOUT_SECONDS = _env_float("AI_REQUEST_TIMEOUT_SECONDS", 45.0, 5.0,
 AI_MAX_CALLS_PER_DAY = _env_int("AI_MAX_CALLS_PER_DAY", 100, 0, 5000)
 AI_MAX_CALLS_PER_CLIENT_PER_DAY = _env_int("AI_MAX_CALLS_PER_CLIENT_PER_DAY", 10, 0, 500)
 AI_MAX_SPEND_USD_PER_DAY = _env_float("AI_MAX_SPEND_USD_PER_DAY", 1.00, 0.0, 50.0)
+# A temporary raise of the daily dollar cap: three UTC days, 2 to 4 December
+# 2026, after which the cap above applies again with nothing to undo.
+AI_RAISED_SPEND_USD_PER_DAY = 3.00
+AI_RAISED_DAYS = ("20261202", "20261203", "20261204")
 
 # Dataset matching: one tiny model call (no web search, ~1,500 tokens) that
 # picks which real government series a claim is about. About 1/50th the cost
