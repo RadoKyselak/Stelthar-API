@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Mirador: Fact Check Gov",
   "short_name": "Mirador",
-  "version": "2.4.0",
-  "description": "Fact-check numbers, votes and laws against official U.S. government data. See the figure or record, its date and source. Free.",
+  "version": "2.4.1",
+  "description": "Fact-check numbers, votes, and laws against official U.S. government data. See the figure or record, its date and source. Free.",
   "permissions": [
     "sidePanel",
     "contextMenus",
