@@ -74,6 +74,17 @@ def every_point(text: str, figure_at: int) -> bool:
 _WHOLE_RECORD = re.compile(r"\bever\b|\ball[- ]time\b|\bin (?:u\.?s\.? |american )?history\b|\bon record\b", re.I)
 
 
+_FIRST_REACHED = re.compile(
+    r"\b(?:did(?:n['’]?t|\s+not)|never|had(?:n['’]?t|\s+not)|was(?:n['’]?t|\s+not))\b[^.;]{0,60}?\b(?:un)?till?\b"
+    r"|\bfirst\s+(?:hit|reached|passed|topped|crossed|exceeded|went\s+(?:over|above)|got\s+to)\b", re.I)
+
+
+def first_reached(text: str) -> bool:
+    """"Didn't hit $30 trillion until 2024", "first topped 5% in 1980": a
+    claim about when a level was first reached."""
+    return bool(_FIRST_REACHED.search(text or ""))
+
+
 def whole_record(text: str) -> bool:
     """"has it ever been above 10%": a claim about every period on record."""
     return bool(_WHOLE_RECORD.search(text or ""))

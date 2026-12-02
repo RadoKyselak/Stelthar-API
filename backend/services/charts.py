@@ -17,6 +17,8 @@ well-formed shapes through.
     document   the page a fact comes from, with the line marked
     nutrition  a food's label, with the claim beside the figure
     slope      two points in time, each checked
+    states     one figure for every state and D.C., on a grid of the country
+    passage    a passage as written, each checked claim marked with its verdict
 
 Design rules agreed with the owner (docs/design/mirador-visuals-mock.png):
 a seat's colour says who (party), its fill says how they voted (filled for,
@@ -206,3 +208,51 @@ def slope(points: Sequence[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """Two points in time: [{"when", "claim", "official", "value", "ok"}]."""
     pts = [p for p in points if p.get("value") is not None][:2]
     return {"kind": "slope", "points": pts} if len(pts) == 2 else None
+
+
+# ------------------------------------------------------------------ states
+
+# Where each state sits on the grid of the country: (row, column), as on the design sheet.
+STATE_GRID = {
+    "AK": (0, 0), "ME": (0, 11), "WI": (1, 6), "VT": (1, 10), "NH": (1, 11), "WA": (2, 1), "ID": (2, 2), "MT": (2, 3),
+    "ND": (2, 4), "MN": (2, 5), "IL": (2, 6), "MI": (2, 7), "NY": (2, 9), "MA": (2, 10), "OR": (3, 1), "NV": (3, 2),
+    "WY": (3, 3), "SD": (3, 4), "IA": (3, 5), "IN": (3, 6), "OH": (3, 7), "PA": (3, 8), "NJ": (3, 9), "CT": (3, 10),
+    "RI": (3, 11), "CA": (4, 1), "UT": (4, 2), "CO": (4, 3), "NE": (4, 4), "MO": (4, 5), "KY": (4, 6), "WV": (4, 7),
+    "VA": (4, 8), "MD": (4, 9), "DE": (4, 10), "AZ": (5, 2), "NM": (5, 3), "KS": (5, 4), "AR": (5, 5), "TN": (5, 6),
+    "NC": (5, 7), "SC": (5, 8), "DC": (5, 9), "OK": (6, 4), "LA": (6, 5), "MS": (6, 6), "AL": (6, 7), "GA": (6, 8),
+    "HI": (7, 0), "TX": (7, 4), "FL": (7, 9)}
+
+
+def states(values: Dict[str, float], names: Dict[str, str], title: str, family: str, when: str, source: str, *,
+           pick: Sequence[str] = (), us: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """One figure for each state and D.C. `values` and `names` are keyed by
+    postal code; `pick` is the states the answer is about; `us` the national figure."""
+    cells = [[ab, names.get(ab) or ab, round(float(values[ab]), 3)] for ab in STATE_GRID
+             if ab in values and math.isfinite(float(values[ab]))]
+    if len(cells) < 40:
+        return None             # most of the country missing is not a map of it
+    return {"kind": "states", "title": title, "unit": "%" if family == "percent" else "$" if family == "usd" else "",
+            "when": when, "source": source, "cells": cells, "pick": [ab for ab in pick if ab in values][:4],
+            "us": round(float(us), 3) if us is not None and math.isfinite(float(us)) else None}
+
+
+# ------------------------------------------------------------------ passage
+
+def passage(text: str, spans: Sequence[Tuple[int, int, int, str]], limit: int = 6000) -> Optional[Dict[str, Any]]:
+    """A passage as it was written, cut into pieces: plain text, and each
+    checked claim with its place in the list and its verdict. `spans` are
+    (start, end, index, verdict key); the words are never changed."""
+    if not text or len(text) > limit:
+        return None
+    parts: List[Dict[str, Any]] = []
+    at = 0
+    for start, end, index, key in sorted(spans):
+        if start < at or end <= start or end > len(text):
+            continue            # overlapping or out of range: left unmarked, never guessed
+        if start > at:
+            parts.append({"text": text[at:start]})
+        parts.append({"text": text[start:end], "claim": int(index), "verdict": key})
+        at = end
+    if at < len(text):
+        parts.append({"text": text[at:]})
+    return {"kind": "passage", "parts": parts} if any("claim" in p for p in parts) else None

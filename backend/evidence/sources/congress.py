@@ -92,6 +92,42 @@ async def cosponsors(congress: int, kind: str, number: int) -> List[Dict[str, An
     return list((d or {}).get("cosponsors") or [])
 
 
+async def house_votes_newest(congress: int, session: int, n: int = 20) -> List[Dict[str, Any]]:
+    """The House's newest recorded votes in a session, newest first:
+    {"number", "date", "result", "legislation", "url"} (url: the Clerk's XML).
+    The Clerk publishes no list a program can read; Congress.gov does."""
+    path = f"house-vote/{congress}/{session}"
+    head = await _read(path, 600, limit=1)
+    count = int(((head or {}).get("pagination") or {}).get("count") or 0)
+    if not count:
+        return []
+    page = await _read(path, 600, limit=n, offset=max(0, count - n))
+    out = []
+    for v in (page or {}).get("houseRollCallVotes") or []:
+        if not v.get("sourceDataURL"):
+            continue
+        out.append({"number": int(v.get("rollCallNumber") or 0), "date": (v.get("startDate") or "")[:10],
+                    "time": (v.get("startDate") or "")[11:16], "result": v.get("result") or "",
+                    "legislation": " ".join(x for x in (v.get("legislationType"), v.get("legislationNumber")) if x),
+                    "url": v["sourceDataURL"].replace("http://", "https://")})
+    return sorted(out, key=lambda x: (x["date"], x["number"]), reverse=True)
+
+
+async def house_votes_all(congress: int, session: int) -> List[Dict[str, Any]]:
+    """Every House recorded vote in a session (Congress.gov's list): number and the bill it was on."""
+    path = f"house-vote/{congress}/{session}"
+    out, offset = [], 0
+    while offset < 2000:
+        page = await _read(path, 3 * _HOUR, limit=250, offset=offset)
+        rows = (page or {}).get("houseRollCallVotes") or []
+        out += [{"number": int(v.get("rollCallNumber") or 0), "legislation_type": v.get("legislationType") or "",
+                 "legislation_number": v.get("legislationNumber") or ""} for v in rows]
+        if len(rows) < 250:
+            break
+        offset += 250
+    return out
+
+
 async def law_count(congress: int) -> Optional[int]:
     """How many public laws a Congress enacted, as Congress.gov lists them."""
     d = await _read(f"law/{congress}/pub", _HOUR, limit=1)

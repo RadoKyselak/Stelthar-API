@@ -56,7 +56,7 @@ _AMOUNT = re.compile(
     r"(?:\s+of)?(?:\s+(?P<nut>[a-z][a-z0-9 -]{1,30}?))?(?=[\s,.;!?]|$)", re.I)
 _ADVICE = re.compile(r"\b(a day|per day|daily|each day|recommend\w*|you need|need(?:s)? about|should (?:eat|get|have)|"
                      r"limit|RDA|daily value|DV|intake|% of)\b|%", re.I)
-_PORTION_UNITS = r"cups?|tablespoons?|tbsp|teaspoons?|tsp|ounces?|oz|slices?|pieces?|servings?|stalks?|spears?|cloves?|scoops?|sticks?|handfuls?|pats?"
+_PORTION_UNITS = r"cans?|bottles?|cups?|tablespoons?|tbsp|teaspoons?|tsp|ounces?|oz|slices?|pieces?|servings?|stalks?|spears?|cloves?|scoops?|sticks?|handfuls?|pats?"
 _COUNT = {"a": 1, "an": 1, "one": 1, "1": 1, "each": 1, "per": 1, "every": 1, "two": 2, "2": 2, "three": 3, "3": 3,
           "half": 0.5, "half a": 0.5, "½": 0.5}
 _SIZES = ("extra large", "extra small", "small", "medium", "large", "jumbo")
@@ -395,10 +395,17 @@ _HOW_MUCH = re.compile(
     r"[\s?.!]*$", re.I)
 
 
+# "calories in a large egg", "grams of sugar in a can of coke": the same question, without "how many".
+_FRAGMENT = re.compile(
+    r"^\s*(?:(?:grams?|g|milligrams?|mg|amount|number)\s+of\s+)?(?P<nut>calories|kcals?|protein|sugars?|"
+    r"(?:saturated |total )?fat|carb(?:ohydrate)?s|fib(?:er|re)|sodium|cholesterol|caffeine)\s+(?:in|per|for)\s+"
+    r"(?P<food>.+?)[\s?.!]*$", re.I)
+
+
 def asks(text: str) -> Optional[Read]:
     """"How many calories in a Big Mac": the food and the nutrient asked
     about, with no amount claimed."""
-    m = _HOW_MUCH.match(" ".join((text or "").split()))
+    m = _HOW_MUCH.match(" ".join((text or "").split())) or _FRAGMENT.match(" ".join((text or "").split()))
     if not m or _ADVICE.search(text):
         return None
     nut = m.group("nut").lower()

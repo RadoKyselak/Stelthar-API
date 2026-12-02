@@ -78,6 +78,9 @@ class GroundedAnswer:
     period: str = ""
     source_org: str = ""
     explanation: str = ""
+    # Whether a true claim leaves out something that changes the conclusion:
+    # "yes", "" for no, None when the answer carried no CATCH line at all.
+    catch: Optional[str] = None
     citations: List[Citation] = field(default_factory=list)
     segments: List[GroundedSegment] = field(default_factory=list)
     search_queries: List[str] = field(default_factory=list)
@@ -164,6 +167,17 @@ Rules:
   nature usually has no official publisher. For it, reliable sources are major
   news outlets, encyclopedias such as Britannica, Guinness World Records,
   peer-reviewed studies, universities, museums, and the subject's own site.
+- A claim about what a law, ballot measure, constitution, regulation, ordinance,
+  program rule or court ruling says or does is checked against its own text, or
+  the government that enacted or administers it: the legislature's code site, the
+  official voter guide, the legislative analyst, the agency, the court. This holds
+  for a state, county or city exactly as for Congress: search that government's
+  own site (for California, leginfo.legislature.ca.gov, sos.ca.gov and lao.ca.gov;
+  for a city or county, its own official site) and put its name in your query. A
+  think tank, advocacy group, campaign or news summary of the law is relied on
+  only when no government page gives the provision. A federal figure with a
+  similar name (the federal minimum wage for a state or local one) is not the
+  record of a state or local law.
 - A claim phrased as a yes/no question is checked as the statement it asks about.
 - Report what the source actually says, including the period it covers. If the
   claim names a year and the best source covers a different period, say so in
@@ -192,7 +206,16 @@ Rules:
 - When reliable sources support the substance of the claim, answer SUPPORTED even
   if they add caveats, use a reasonable different count, or the evidence is not
   conclusive (for "has documented effects", studies documenting the effects are
-  enough). Put the caveat in EXPLANATION.
+  enough).
+- Be brief, most of all when the claim is right. A SUPPORTED claim gets one plain
+  sentence saying what the source confirms. Do not restate, qualify or expand on
+  details the claim itself states correctly, and do not add background, critics'
+  views or consequences the claim does not speak to.
+- CATCH is YES only for the rare true claim that leaves out one fact which would
+  change what a reader concludes ("was a Democrat": yes, but only until 1962). A
+  condition or limit the claim itself states is never a catch, nor is extra
+  detail, context or a different way of putting the same thing. If in doubt,
+  CATCH is NO.
 - If the claim matches an official figure as it was first published, and the
   agency has since revised it, answer SUPPORTED and say in EXPLANATION what the
   figure was revised to. A revision is not the claimant's error.
@@ -216,7 +239,8 @@ OFFICIAL_VALUE: only the authoritative figure and its unit, e.g. "4.9% annual ra
 PERIOD: the period the figure covers, or NONE
 SOURCE_ORG: the organisation that published it, or NONE
 SOURCE_URL: the exact URL, copied from your search results, of the single page the figure or finding comes from, or NONE
-EXPLANATION: two sentences comparing the claim to what the source says"""
+CATCH: YES | NO
+EXPLANATION: one sentence saying what the source says about the claim; a second only to say what the catch is, or what the claim gets wrong"""
 
 
 def build_question_prompt(question: str) -> str:
@@ -232,7 +256,9 @@ Rules:
   court, agency, statistics office or other official public body publishes or
   records: statistics, votes, laws, rulings, office-holders, budgets, contracts,
   official programs. Use that body's own page (congress.gov, senate.gov, an
-  agency site) and put its name in your search query.
+  agency site) and put its name in your search query. A state, county or city
+  question is answered from that government's own site (its legislature's code,
+  official voter guide, clerk, elections office or agency), not a federal one.
 - Only if no official page has it, rely on a professional fact-checker, a
   research institute or a major news outlet.
 - A question that is not about such facts (advice, opinion, a prediction, a
@@ -261,6 +287,7 @@ _FIELD_RE = {
     "period": re.compile(r"^\s*PERIOD:\s*(.+?)\s*$", re.MULTILINE),
     "source_org": re.compile(r"^\s*SOURCE_ORG:\s*(.+?)\s*$", re.MULTILINE),
     "source_url": re.compile(r"^\s*SOURCE_URL:\s*<?(\S+?)>?\s*$", re.MULTILINE),
+    "catch": re.compile(r"^\s*CATCH:[ \t]*(.*?)\s*$", re.MULTILINE),
     "explanation": re.compile(r"^\s*EXPLANATION:\s*(.+?)\s*$", re.MULTILINE | re.DOTALL),
 }
 
@@ -287,6 +314,8 @@ def _parse_fields(text: str) -> Dict[str, str]:
     for k in ("official_value", "period", "source_org", "source_url"):
         if (out.get(k) or "").upper().strip(".") in ("NONE", "N/A", "-"):
             out[k] = ""
+    if "catch" in out:      # a yes or a no, nothing written: "yes" or ""
+        out["catch"] = "yes" if re.match(r"\W*yes\b", out["catch"], re.I) else ""
     # Output caps. Only these parsed fields ever reach a caller, and each is
     # short — so the endpoint cannot be used to get free long-form text out
     # of the model, whatever the claim asks for.
@@ -391,6 +420,7 @@ async def ground_claim(
         period=fields.get("period", ""),
         source_org=fields.get("source_org", ""),
         explanation=fields.get("explanation", ""),
+        catch=fields.get("catch"),
         citations=citations,
         segments=segments,
         search_queries=queries,

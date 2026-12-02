@@ -84,9 +84,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const retry = { onRetry: () => check(passage, true, cut) };
     show(View.loading());
     try {
-      const result = await ask({ type: "checkText", text: passage, bypassCache });
+      // "My senators": the state remembered on this device goes in as words; the field keeps what was typed.
+      const sent = View.personal(passage);
+      const result = await ask({ type: "checkText", text: sent.text, bypassCache });
       if (mine !== ticket) return;
       const card = View.renderPassage(result, {
+        myState: sent.state ? { state: sent.state, again: () => check(passage, true, cut) } : null,
         onRecheck: result._cached ? () => check(passage, true, cut) : null,
         // "Search further": the full check for one claim of a passage.
         onDeeper: (claim) => ask({ type: "deeper", claim }),
@@ -115,7 +118,8 @@ document.addEventListener("DOMContentLoaded", () => {
     show(View.loading());
     try {
       // An explicit search: a miss may go to Claude's dataset search.
-      const reply = await chrome.runtime.sendMessage({ type: "lookup", query, deep: true });
+      const sent = View.personal(query);
+      const reply = await chrome.runtime.sendMessage({ type: "lookup", query: sent.text, deep: true });
       if (mine !== ticket) return;
       if (!reply || !reply.ok) {
         show(View.error((reply && reply.error) || "The lookup didn't work. Try again in a moment.", retry));
@@ -123,7 +127,8 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       // Answered by a full check (a question about a record, a trend): draw that card.
       show(reply.result && reply.result.check
-        ? View.render(reply.result.check, { onChoose: (s) => run(s, true), onEdit: () => { q.focus(); q.select(); } })
+        ? View.render(reply.result.check, { onChoose: (s) => run(s, true), onEdit: () => { q.focus(); q.select(); },
+          myState: sent.state ? { state: sent.state, again: () => find(query) } : null })
         : View.renderLookup(reply.result, { onSuggest: (s) => run(s, true) }));
     } catch (e) {
       if (mine === ticket) show(View.error("The extension didn't respond. Close the panel and try again.", retry));

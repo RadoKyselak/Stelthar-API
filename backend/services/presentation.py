@@ -9,6 +9,7 @@ Nothing here changes a verdict. It only explains one: what the verdict means,
 which figure it rests on and where that figure came from, how the check was
 done, how to cite it, and what to try when there is no answer.
 """
+import math
 import re
 from datetime import date
 from html import escape
@@ -411,6 +412,15 @@ def _s(x: Any, n: int) -> str:
     return " ".join(str(x if x is not None else "").split())[:n]
 
 
+def _ask(a: Any) -> Optional[Dict[str, str]]:
+    """{"kind": "state", "query"}: the question to run again once the reader has
+    said which state is theirs. The answer stays on their device; it comes
+    back only as words in the question."""
+    if not isinstance(a, dict) or a.get("kind") != "state" or not _s(a.get("query"), 400):
+        return None
+    return {"kind": "state", "label": _s(a.get("label"), 140) or "Your state", "query": _s(a.get("query"), 400)}
+
+
 def _clean_chart(c: Any) -> Optional[Dict[str, Any]]:
     """Numbers and short strings only, in one of the shapes services/charts.py
     builds: a client draws this, so anything malformed is dropped rather than
@@ -464,6 +474,17 @@ def _clean_chart(c: Any) -> Optional[Dict[str, Any]]:
                       "points": [[_s(p[0], 7), float(p[1])] for p in t.get("points") or []][-48:]}
                      for t in c.get("tiles") or []][:4]
             return {"kind": kind, "tiles": tiles} if len(tiles) >= 2 else None
+        if kind == "states":
+            cells = [[_s(ab, 2).upper(), _s(name, 24), float(v)] for ab, name, v in (c.get("cells") or [])][:51]
+            cells = [x for x in cells if len(x[0]) == 2 and x[0].isalpha() and math.isfinite(x[2])]
+            if len(cells) < 40:
+                return None
+            have = {x[0] for x in cells}
+            us = c.get("us")
+            return {"kind": kind, "title": _s(c.get("title"), 120), "unit": _s(c.get("unit"), 2), "when": _s(c.get("when"), 40),
+                    "source": _s(c.get("source"), 40), "cells": cells,
+                    "pick": [_s(ab, 2).upper() for ab in (c.get("pick") or []) if _s(ab, 2).upper() in have][:4],
+                    "us": float(us) if us is not None and math.isfinite(float(us)) else None}
         if kind == "steps":
             steps = [{"label": _s(x.get("label"), 40), "detail": _s(x.get("detail"), 60), "done": bool(x.get("done"))}
                      for x in c.get("steps") or []][:7]
@@ -506,8 +527,13 @@ def build_display(v) -> Dict[str, Any]:
     # True as far as it goes, with something a reader must know: "was Reagan a
     # Democrat" is yes until 1962. The search's own explanation says so; the
     # label should not hide it behind a bare "Supported".
-    told = " ".join(str(x) for x in ((getattr(v, "reported", None) or {}).get("explanation"), v.headline) if x)
-    if v.tier == "grounded" and v.verdict == V.SUPPORTED and _CATCH.search(told):
+    rep = getattr(v, "reported", None) or {}
+    if "catch" in rep:      # the search was asked outright what the claim leaves out
+        caught = bool((rep.get("catch") or "").strip())
+    else:                   # an answer from before it was asked: read its wording
+        told = " ".join(str(x) for x in (rep.get("explanation"), v.headline) if x)
+        caught = bool(_CATCH.search(told))
+    if v.tier == "grounded" and v.verdict == V.SUPPORTED and caught:
         label, meaning = "Supported, with a catch", "True as far as it goes. Read the explanation for what it leaves out."
     if v.verdict == V.NO_VERDICT and v.reason == V.WHICH_ONE:
         label, meaning = "Which one?", "More than one record fits these words. Pick the one you mean."
@@ -581,11 +607,15 @@ def build_display(v) -> Dict[str, Any]:
         "confidence": _confidence(v),
         "reading": _reading(v.points or []),
         "revision": revision,
-        "charts": [c for c in (_clean_chart(x) for x in (getattr(v, "charts", None) or [])[:3]) if c],
+        # One visual per answer, the first the engine drew (the one closest to
+        # the question): a second drawing under it crowds a side panel.
+        "charts": [c for c in (_clean_chart(x) for x in (getattr(v, "charts", None) or [])[:3]) if c][:1],
         "next": [{"label": _s(n.get("label"), 60), "query": _s(n.get("query"), 200)}
                  for n in (getattr(v, "next", None) or []) if n.get("label") and n.get("query")][:4],
         "choices": [{"label": str(c.get("label") or "")[:160], "query": str(c.get("query") or "")[:200]}
                     for c in (getattr(v, "choices", None) or []) if c.get("label") and c.get("query")][:8],
+        # One thing only the reader can say, asked beside the answer: their state, for "my senators".
+        "ask": _ask(getattr(v, "ask", None)),
         "reason": reason,
         "comparisons": comparisons,
         "reported_value": reported_value,

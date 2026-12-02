@@ -257,3 +257,108 @@ def test_vote_claims_are_a_topic_for_routing(sources):
 ])
 def test_only_roll_calls_are_routed_as_votes(claim, topic):
     assert regulatory.topic(claim) == topic
+
+
+# ------------------------------------------------------------------ votes found by their subject; margins; counts
+
+def _menu_item(number, title, yea, nay, result="Agreed to"):
+    return {"congress": 117, "session": 2, "number": number, "date": "2022-08-07", "question": "On the Motion",
+            "issue": "S. 1", "title": title, "result": result, "yea": yea, "nay": nay}
+
+
+def test_a_subject_is_found_by_its_rare_words():
+    menu = [_menu_item(1, "Motion to Table Amdt. No. 9; To make publicly available documents related to Jeffrey Epstein.", 51, 49)] \
+        + [_menu_item(10 + i, f"Nomination of Judge {i} to be a United States District Judge", 52, 46) for i in range(40)]
+    words = votes._topic_words("Sen. Susan Collins voted to cover up the Epstein files", "Susan Collins")
+    assert "epstein" in words and "collins" not in words and "voted" not in words
+    assert [v["number"] for v in votes._on_topic(menu, words)] == [1]
+    assert votes._on_topic(menu, ["judge"]) == []          # a word in dozens of titles names nothing
+
+
+async def test_only_a_claim_about_the_senate_is_searched_by_subject(sources):
+    assert await votes._senate_topic("There were more votes than registered voters in Wisconsin in 2020.") is None
+
+
+def test_a_deciding_vote_is_a_margin():
+    one = {"chamber": "Senate", "yea": 51, "nay": 49, "tie_breaker": ""}
+    wide = {"chamber": "Senate", "yea": 64, "nay": 33, "tie_breaker": ""}
+    yes, no = {"vote": "Yea"}, {"vote": "Nay"}
+    assert votes._decided(one, yes, "She voted Yea.", [], []).verdict == "Misleading"       # so did 50 others
+    assert votes._decided(one, no, "She voted Nay.", [], []).verdict == CONTRADICTED
+    assert votes._decided(wide, yes, "She voted Yea.", [], []).verdict == CONTRADICTED
+
+
+async def test_noes_and_unanimity_are_read_from_the_passage_vote(sources):
+    flat = await votes.check("The Inflation Reduction Act passed the House unanimously.")
+    count = await votes.check("The Inflation Reduction Act passed the House with 207 no votes.")
+    assert flat.verdict == CONTRADICTED and "207 voted against, so it was not unanimous" in flat.headline
+    assert count.verdict == SUPPORTED
+
+
+async def test_a_stated_tally_is_checked(sources):
+    right = await votes.check("The House vote on the Inflation Reduction Act was 220-207.")
+    wrong = await votes.check("The House vote on the Inflation Reduction Act was 300-100.")
+    assert right.verdict == SUPPORTED and wrong.verdict == CONTRADICTED
+    assert "No recorded passage vote was 300–100" in wrong.headline
+
+
+# ------------------------------------------------------------------ the newest vote; Congress words typed with a slip
+
+@pytest.mark.parametrize("typed,meant", [
+    ("latest sentate vote result", "latest senate vote result"),
+    ("did the senat pass the chips act", "did the senate pass the chips act"),
+    ("how did the repubicans vote on the bill", "how did the republicans vote on the bill"),
+    ("the sedate was calm", "the sedate was calm"),                 # no vote or bill in it: left as typed
+])
+def test_a_slip_in_a_word_about_congress_is_read_through(typed, meant):
+    from claims import question
+    assert question.civic_spelling(typed) == meant
+
+
+async def test_the_latest_vote_is_the_vote_itself(sources, monkeypatch):
+    item = {"congress": 117, "session": 2, "number": 325, "date": "2022-08-07", "question": "On Passage of the Bill",
+            "issue": "H.R. 5376", "title": "H.R. 5376 as Amended; Inflation Reduction Act", "result": "Bill Passed",
+            "yea": 50, "nay": 50}
+
+    async def menu(c, s):
+        return [item, dict(item, number=324, date="2022-08-06")]
+    monkeypatch.setattr(rollcall, "senate_menu", menu)
+    v = await votes.check("latest senate vote result")
+    assert v is not None and "The Senate's most recent recorded vote, on August 7, 2022" in v.headline, v and v.headline
+    assert "Inflation Reduction Act" in v.headline and v.evidence[0].extra["chart"]["kind"] == "chamber"
+
+
+# ------------------------------------------------------------------ a bill no list knows, found by its name
+
+def test_voted_yes_by_majority_is_read_as_most():
+    t = votes.plain("Bipartisan American Affordability and Jobs Act of 2026, democratic senators voted yes by majority")
+    assert "most democratic senators voted for" in t
+    assert votes.plain("Senator Manchin voted no on the bill") == "Senator Manchin voted no on the bill"
+
+
+async def test_a_bill_is_found_by_its_name_in_what_congress_voted_on(monkeypatch):
+    menu = [{"congress": 119, "session": 2, "number": 270, "date": "2026-11-19", "issue": "H.R. 2347",
+             "question": "On Passage of the Bill", "title": "A bill to amend the Internal Revenue Code of 1986",
+             "result": "Passed", "yea": 62, "nay": 33},
+            {"congress": 119, "session": 2, "number": 260, "date": "2026-11-01", "issue": "S. 10",
+             "question": "On Passage of the Bill", "title": "A bill about farms", "result": "Passed", "yea": 70, "nay": 25}]
+    titles = {("hr", 2347): ["Bipartisan American Affordability and Jobs Act of 2026",
+                             "To amend the Internal Revenue Code of 1986"],
+              ("s", 10): ["Farm Act of 2026"]}
+
+    async def senate_menu(c, s):
+        return menu if (c, s) == (119, 2) else []
+
+    async def house_all(c, s):
+        return []
+
+    async def bill_titles(c, kind, n):
+        return [{"titleType": "Short Title(s)", "title": t} for t in titles.get((kind, n), [])]
+    monkeypatch.setattr(rollcall, "senate_menu", senate_menu)
+    monkeypatch.setattr(congress, "house_votes_all", house_all)
+    monkeypatch.setattr(congress, "titles", bill_titles)
+    monkeypatch.setattr(bills, "_today", lambda: date(2026, 12, 1))
+    ref = await bills.find_by_name("Senate voting result for the Bipartisan American Affordability and Jobs Act")
+    assert (ref.kind, ref.number, ref.congress) == ("hr", 2347, 119)
+    assert ref.canonical == "Bipartisan American Affordability and Jobs Act of 2026"
+    assert await bills.find_by_name("the Jobs Act") is None            # too little of a name to match on

@@ -89,6 +89,9 @@ _FEDERAL_CUE = re.compile(r"\b(Congress|congressional|U\.S\.|federal|President|W
 
 # Well-known federal acts by name (Congress.gov has no title search). Each is
 # confirmed against the bill's own titles before it is used.
+# "Voted against releasing the Epstein files" describes the act; it does not name it.
+LOOSELY_THE_EPSTEIN_ACT = (r"\breleas(?:e|ed|ing)\s+(?:of\s+)?(?:the\s+)?(?:Jeffrey\s+)?Epstein\s+files\b"
+                           r"|(?<=\bon )(?:the\s+)?Epstein\s+files\b(?!\s+(?:transparency|act|bill))")
 _ACTS: Tuple[Tuple[str, int, int, str, str], ...] = (
     (r"\b(?:Patient Protection and )?Affordable Care Act\b|\bObamacare\b", re.I, 111, "hr 3590",
      "Patient Protection and Affordable Care Act"),
@@ -97,9 +100,10 @@ _ACTS: Tuple[Tuple[str, int, int, str, str], ...] = (
     (r"\bCARES Act\b|\bCoronavirus Aid, Relief, and Economic Security Act\b", 0, 116, "hr 748",
      "Coronavirus Aid, Relief, and Economic Security Act"),
     (r"\bAmerican Rescue Plan(?: Act)?\b", re.I, 117, "hr 1319", "American Rescue Plan Act"),
-    (r"\bInfrastructure Investment and Jobs Act\b|\bbipartisan infrastructure (?:law|bill|deal)\b|\b[Tt]he infrastructure (?:law|bill)\b", re.I, 117,
+    (r"\bInfrastructure Investment and Jobs Act\b|\bbipartisan infrastructure (?:law|bill|deal)\b|(?<!\ban )(?<!\ba )(?<!\bnew )(?<!\banother )\binfrastructure (?:law|bill)\b", re.I, 117,
      "hr 3684", "Infrastructure Investment and Jobs Act"),
     (r"\bInflation Reduction Act\b", re.I, 117, "hr 5376", "Inflation Reduction Act"),
+    (r"\bthe IRA\b", 0, 117, "hr 5376", "Inflation Reduction Act"),
     (r"\bCHIPS(?: and Science)? Act\b", 0, 117, "hr 4346", "CHIPS and Science Act"),
     (r"\bRespect for Marriage Act\b", re.I, 117, "hr 8404", "Respect for Marriage Act"),
     (r"\bBipartisan Safer Communities Act\b", re.I, 117, "s 2938", "Bipartisan Safer Communities Act"),
@@ -111,7 +115,12 @@ _ACTS: Tuple[Tuple[str, int, int, str, str], ...] = (
      r"|\b(?:the\s+)?megabill\b", re.I, 119, "hr 1", "One Big Beautiful Bill Act"),
     (r"\bGENIUS Act\b", 0, 119, "s 1582", "GENIUS Act"),
     (r"\bTAKE IT DOWN Act\b|\bTake It Down Act\b", 0, 119, "s 146", "TAKE IT DOWN Act"),
-    (r"\bEpstein (?:Files )?(?:Transparency )?(?:Act|Bill)\b", re.I, 119, "hr 4405", "Epstein Files Transparency Act"),
+    (r"\bEpstein (?:Files )?(?:Transparency )?(?:Act|Bill)\b|" + LOOSELY_THE_EPSTEIN_ACT, re.I, 119, "hr 4405",
+     "Epstein Files Transparency Act"),
+    # The law that ended the 2025 shutdown (Public Law 119-37), by what it did.
+    (r"\bContinuing Appropriations Act,? 2026\b|\b(?:bill|deal|measure|resolution)\s+(?:to|that)\s+(?:end(?:ed)?|reopen(?:ed)?)"
+     r"\s+the\s+(?:2025\s+)?(?:government\s+)?shutdown\b|\bto\s+end\s+the\s+2025\s+(?:government\s+)?shutdown\b",
+     re.I, 119, "hr 5371", "Continuing Appropriations Act, 2026"),
     (r"\bSAVE Act\b|\bSafeguard American Voter Eligibility Act\b", 0, 119, "hr 22",
      "Safeguard American Voter Eligibility Act"),
     # Each of these was read back from Congress.gov's titles for the bill (23 Nov 2026).
@@ -795,7 +804,8 @@ async def judge(r: Read, rec: Record) -> Optional[Tuple[bool, List[str], Optiona
                 dated = cited = ev
                 name = f" as {rec.law_name}" if rec.law_name else ""
                 if signed:
-                    ok.append(f"{rec.label} was signed into law{name} on {show_date(signed.day)}.")
+                    by = f" by President {_president(signed.day)[1]}" if rec.federal and _president(signed.day)[1] else ""
+                    ok.append(f"{rec.label} was signed into law{by}{name} on {show_date(signed.day)}.")
                 else:
                     ok.append(f"{rec.label} became law{name}" + (f" on {show_date(ev.day)}." if ev else "."))
                 if r.signer and rec.federal and ev:
@@ -1031,3 +1041,130 @@ async def check(text: str, parsed=None) -> Optional[Verdict]:
     except Exception:  # noqa: BLE001 — never fail a request over this check
         logger.exception("bill check failed for %r", text[:120])
     return None
+
+
+# ------------------------------------------------------------------ a bill found by its name, live
+
+_NAMED_BILL = re.compile(r"\b((?:[A-Za-z][\w'’-]*\s+){1,12}?(?:Act|Bill))\b(?:\s+of\s+((?:19|20)\d{2}))?", re.I)
+_PLAIN_WORDS = frozenset("senate house congress vote votes voted voting result results tally roll call how did what "
+                         "was were is the for on of and to latest last new big".split())
+
+
+async def _voted_bills(cong: int) -> List[Tuple[int, str, int]]:
+    """Every bill a chamber held a recorded vote on in a Congress, most recently
+    voted first: the Senate's vote lists, then Congress.gov's list of House votes."""
+    from evidence.sources import rollcall
+    senate, house = [], []
+    for session in (2, 1):
+        try:
+            menu = await rollcall.senate_menu(cong, session)
+        except Exception:  # noqa: BLE001
+            menu = []
+        for v in sorted(menu, key=lambda x: (x.get("date") or "", x.get("number") or 0), reverse=True):
+            m = _FED.search(v.get("issue") or "")
+            kind = _FED_KIND.get(re.sub(r"[.\s]", "", m.group(1)).lower()) if m else None
+            if kind:
+                senate.append((cong, kind, int(m.group(2))))
+        try:
+            rows = await congress.house_votes_all(cong, session)
+        except Exception:  # noqa: BLE001
+            rows = []
+        for v in sorted(rows, key=lambda x: x["number"], reverse=True):
+            kind = (v.get("legislation_type") or "").lower()
+            if kind in _FED_KIND and str(v.get("legislation_number") or "").isdigit():
+                house.append((cong, kind, int(v["legislation_number"])))
+    return list(dict.fromkeys(senate + house))
+
+
+async def _titles_index(bills_: List[Tuple[int, str, int]]) -> dict:
+    """{(congress, kind, number): [titles]} for these bills, kept in the shared
+    store for a day so a fresh server does not ask Congress.gov again."""
+    import json
+    from utils import spend_guard
+    store, key = None, f"bill_titles:{bills_[0][0]}" if bills_ else ""
+    have: dict = {}
+    try:
+        store = spend_guard.get_store()
+        kept = await store.get_str(key)
+        have = json.loads(kept) if kept else {}
+    except Exception:  # noqa: BLE001 — the store is an economy, not a dependency
+        store = None
+    return {"store": store, "key": key, "have": have}
+
+
+async def find_by_name(text: str) -> Optional[Ref]:
+    """A federal bill named in the text that the list of well-known acts does
+    not know, matched against the titles of the bills Congress voted on, read
+    live from Congress.gov, most recently voted first. None when nothing fits."""
+    import json
+    t = " ".join((text or "").split())
+    for m in _NAMED_BILL.finditer(t):
+        words = [w for w in _words(m.group(1)) if w not in _PLAIN_WORDS]
+        if len(words) < 2:
+            continue
+        year = int(m.group(2)) if m.group(2) else None
+        congresses = [congress_of(year)] if year else [congress_of(_today().year), congress_of(_today().year) - 1]
+        for cong in congresses:
+            bills_ = await _voted_bills(cong)
+            if not bills_:
+                continue
+            idx = await _titles_index(bills_)
+            have, changed = idx["have"], False
+            sem = asyncio.Semaphore(10)
+
+            async def titled(b):
+                k = f"{b[0]}|{b[1]}|{b[2]}"
+                if k in have:
+                    return b, have[k]
+                async with sem:
+                    try:
+                        got = [x["title"] for x in await congress.titles(*b)]
+                    except Exception:  # noqa: BLE001
+                        return b, None
+                return b, got
+            hit = None
+            for start in range(0, len(bills_), 20):         # recent bills first; stop at the first that fits
+                batch = await asyncio.gather(*(titled(b) for b in bills_[start:start + 20]))
+                for b, ts in batch:
+                    if ts is not None and f"{b[0]}|{b[1]}|{b[2]}" not in have:
+                        have[f"{b[0]}|{b[1]}|{b[2]}"], changed = ts, True
+                hit = _best_title_match(words, batch)
+                if hit:
+                    break
+            if changed and idx["store"] is not None:
+                try:
+                    await idx["store"].set_str(idx["key"], json.dumps(have), 24 * 3600)
+                except Exception:  # noqa: BLE001
+                    pass
+            if hit:
+                b, title = hit
+                return Ref("federal", kind=b[1], number=b[2], name=m.group(0), canonical=title.strip(),
+                           congress=b[0], congress_from="act", span=m.span())
+    return None
+
+
+def _best_title_match(words: List[str], batch) -> Optional[Tuple[Tuple[int, str, int], str]]:
+    """The one bill whose titles hold the longest run of the name's last words (at least two)."""
+    for k in range(len(words), 1, -1):
+        tail = " ".join(words[-k:])
+        if k == 2 and min(len(w) for w in words[-k:]) < 5:
+            return None
+        hits = [(b, ts) for b, ts in batch if ts and _names_match(tail, ts)]
+        if len(hits) == 1:
+            b, ts = hits[0]
+            return b, next((x for x in ts if _names_match(tail, [x]) and len(x) < 120), ts[0])
+        if len(hits) > 1:
+            return None         # more than one bill fits: not this one's to choose
+    return None
+
+
+async def resolve(text: str) -> Optional[Ref]:
+    """The bill a text names: from its number or a well-known name, else found live by its name."""
+    ref = _ref(text)
+    if ref is None and re.search(r"\b(?:act|bill)\b", text or "", re.I):
+        try:
+            ref = await find_by_name(text)
+        except Exception:  # noqa: BLE001 — a lookup that fails is a bill not found
+            logger.exception("Bill name lookup failed for %r", (text or "")[:80])
+            ref = None
+    return ref

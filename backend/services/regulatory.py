@@ -148,6 +148,9 @@ def topic(text: str) -> str:
         return "fda"
     if _FTC_TOPIC.search(t):
         return "ftc"
+    from services import shutdowns
+    if shutdowns.topic(t):
+        return "shutdown"
     if _FOOD_COST_TOPIC.search(t):
         return "food_cost"
     from services import crime, health, nutrition
@@ -189,4 +192,7 @@ async def check(text: str, parsed) -> Optional[Verdict]:
         v = await health.check(text, parsed)
     if v is None:
         v = await worldbank.check(text, parsed)
+    if v is None:
+        from services import shutdowns
+        v = await shutdowns.check(text, parsed)
     return v
