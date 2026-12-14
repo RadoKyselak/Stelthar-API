@@ -130,7 +130,12 @@ async def fetch_structured(parsed: ParsedClaim) -> List[Datapoint]:
                 return []  # "added jobs" with no period: nothing to subtract
             return await bls_source.fetch_jobs_change(
                 spec.metric, spec.label, spec.series_id, year, parsed.month)
-        if year is None and parsed.present and parsed.month is None:
+        # "Hourly earnings rose 8 cents to $38.10", no period named: the latest
+        # month too, as the answer then says ("held to the newest figure").
+        # Last year's average stays the reading for "averaged".
+        undated_level = year is None and parsed.month is None and spec.bls_kind == "rate" \
+            and not re.search(r"\baverag(?:ed|ing)\b|\bannual\b|\bfor the year\b", parsed.text or "", re.I)
+        if year is None and (parsed.present or undated_level) and parsed.month is None:
             # "Unemployment is 4%" is about the latest month, not last year's average.
             if spec.bls_kind == "cpi_yoy":
                 latest = await bls_source.fetch_latest_monthly(

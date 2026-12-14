@@ -337,6 +337,29 @@ def _dated_by_page(text: str, period: PagePeriod) -> str:
     return _BARE_MONTH_RE.sub(lambda m: f"{m.group(0)} {period.year}", text)
 
 
+# "Released on December 4, 2026, by the U.S. Bureau of Labor Statistics (BLS),":
+# the day a report came out, said before what it reports.
+_RELEASED = re.compile(
+    r"\s*(?:it\s+was\s+|as\s+)?(?:released|published|issued|reported|announced)\s+(?:on\s+)?"
+    r"(?:(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday),?\s+)?"
+    r"(?:january|february|march|april|may|june|july|august|september|october|november|december|"
+    r"jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}"
+    r"(?:,?\s+by\s+[^,;]{3,90}?)?\s*,\s*", re.I)
+# A title line: a period and a few words, no figure, no verb of its own, the
+# period at its start or its end ("November 2026 Employment Situation").
+_MONTH_WORD = r"(?:january|february|march|april|may|june|july|august|september|october|november|december)"
+_PERIOD_AT_EDGE = re.compile(rf"^(?:{_MONTH_WORD}\s+)?\d{{4}}\b|\b(?:{_MONTH_WORD}\s+)?\d{{4}}$", re.I)
+_HEADING_VERB = re.compile(r"\b(?:is|are|was|were|has|have|had|rose|fell|grew|added|said|says|reported)\b", re.I)
+
+
+def _is_heading(sentence: str) -> bool:
+    """"November 2026 Employment Situation": the period every figure under it is for."""
+    words = sentence.strip(" :-\u2013\u2014")
+    return (len(words.split()) <= 8 and not _has_figure(words) and not _HEADING_VERB.search(words)
+            and bool(_shared_period(words)) and _extract_fiscal_year(words) is None
+            and bool(_PERIOD_AT_EDGE.search(words)) and _kind(words) is None)
+
+
 def _carry(claim: str, period: str) -> str:
     """The claim with "that month" replaced by the period it points back to."""
     if _BACK_REF.search(claim):
@@ -345,9 +368,9 @@ def _carry(claim: str, period: str) -> str:
 
 
 def _split_sentence(text: str, a: int, b: int, as_of: Optional[date] = None,
-                    carried: str = "") -> List[ClaimSpan]:
+                    carried: str = "", carried_from: str = "the sentence before") -> List[ClaimSpan]:
     sentence = text[a:b]
-    carried_note = f"period ({carried[3:]}) from the sentence before" if carried else ""
+    carried_note = f"period ({carried[3:]}) from {carried_from}" if carried else ""
     from_page = _page_period(sentence, as_of)
     page_note = (f"period ({from_page.words}) from the page's date ({_long_date(as_of)})"
                  if from_page else "")
@@ -496,12 +519,23 @@ def split_claims(text: str, max_claims: int = 12,
     found: List[ClaimSpan] = []
     said: set = set()
     last_period = ""          # the period the latest sentence that named one named
+    heading = ""              # the period a title line names for all that follows it
     for a, b in _sentences(text):
+        released = _RELEASED.match(text[a:b])
+        if released and released.end() < b - a:
+            a += released.end()   # when the report came out is not when its figures are for
         sentence = text[a:b]
-        carried = last_period if (last_period and _BACK_REF.search(sentence)
-                                  and not _extract_years(sentence)) else ""
+        if _is_heading(sentence):
+            heading = _shared_period(sentence)
+            continue
+        carried, carried_from = "", "the sentence before"
+        if last_period and _BACK_REF.search(sentence) and not _extract_years(sentence):
+            carried = last_period
+        elif heading and not _extract_years(sentence) and not _extract_fiscal_year(sentence) \
+                and not _BARE_MONTH_RE.search(sentence) and not _PRESENT_TENSE_RE.search(sentence):
+            carried, carried_from = heading, "the heading"
         last_period = _shared_period(sentence) or last_period
-        for span in _split_sentence(text, a, b, as_of, carried):
+        for span in _split_sentence(text, a, b, as_of, carried, carried_from):
             if span.kind not in kinds:
                 continue
             if strict and _SPECULATIVE.search(span.claim):
