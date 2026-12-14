@@ -608,7 +608,7 @@ def _verdict_to_result(
     first = v.evidence[0] if v.evidence else None
     extra = (first.extra or {}) if first is not None else {}
     mirrored = next((n for d in v.evidence
-                     if (n := bls_source.mirror_note(d.series_id) or (d.extra or {}).get("mirror_note"))), "")
+                     if (n := bls_source.mirror_note(d.series_id, d.observed.kind == ANNUAL) or (d.extra or {}).get("mirror_note"))), "")
     caveats_ = list(v.caveats or [])
     if mirrored:        # the "agency did not publish one" note would be wrong: FRED's copy lacks it
         caveats_ = [c for c in caveats_ if not c.startswith("Annual average computed")] + [mirrored]
@@ -1150,6 +1150,145 @@ async def _named_local(text: str, parsed: ParsedClaim, started: float) -> Option
     return named
 
 
+def _undated_caveat(v: VerificationV2) -> str:
+    """Say which period an undated claim was held to, as the evidence shows it."""
+    ev = v.evidence[0] if v.evidence else {}
+    label, kind = ev.get("period_label"), ev.get("period_kind")
+    if label and kind == "monthly":
+        what = f"the newest month, {label}"
+    elif label and kind == "annual":
+        what = f"{label}, the newest full year"
+    elif label:
+        what = f"{label}, the newest figure"
+    else:
+        what = "the newest figure"
+    return f"The claim names no date, so it was checked against {what}. If it was said earlier, give the date it was said."
+
+
+# How a level moved over the month, in the words reports use. Only when the
+# verb leads to the level ("rose 8 cents to $38.10", "held steady at 4.0%"),
+# so the level is what was checked and the move is said about the same month.
+_MOVE_FLAT_RE = re.compile(
+    r"\b(?:held steady|held|holding steady|stayed|remained|was unchanged|were unchanged|unchanged|"
+    r"was steady|were steady|steady|held flat|was flat|were flat|flat)\s+(?:at|on)\b", re.I)
+_MOVE_RE = re.compile(
+    r"\b(?P<verb>rose|risen|increased|climbed|edged up|ticked up|went up|grew|jumped|gained|"
+    r"fell|fallen|declined|dropped|decreased|edged down|ticked down|went down|slipped|dipped)"
+    r"(?:\s+by)?(?P<amount>\s+(?:[^.;:]|\.(?=\d)){1,40}?)?\s+to\b", re.I)
+_DOWN_VERBS = {"fell", "fallen", "declined", "dropped", "decreased", "edged down", "ticked down",
+               "went down", "slipped", "dipped"}
+_POINTS_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:percentage\s+)?points?\b", re.I)
+_CENTS_RE = re.compile(r"(\d+(?:\.\d+)?)\s*cents?\b", re.I)
+
+
+def _said_move(text: str, unit: str) -> Optional[Tuple[str, Optional[float], str]]:
+    """(direction, amount or None, the words) for the move the claim states."""
+    flat = _MOVE_FLAT_RE.search(text)
+    if flat:
+        return "flat", None, flat.group(0).rsplit(" ", 1)[0]
+    m = _MOVE_RE.search(text)
+    if not m:
+        return None
+    direction = "down" if m.group("verb").lower() in _DOWN_VERBS else "up"
+    words = (m.group("amount") or "").strip()
+    amount = None
+    if words:
+        pts, cents = _POINTS_RE.search(words), _CENTS_RE.search(words)
+        if pts and unit == "percent":
+            amount = float(pts.group(1))
+        elif cents and unit == "usd":
+            amount = float(cents.group(1)) / 100
+        elif unit == "usd" and re.fullmatch(r"\$\s*\d+(?:\.\d+)?", words):
+            amount = float(words.replace("$", "").strip())
+        elif "%" not in words and unit != "percent":
+            # "rose 165,000 to 159.2 million": a count in the series' own unit.
+            q = parse_quantity(words)
+            if q is not None and q.family not in ("unknown", "percent"):
+                amount = abs(q.magnitude)
+        # "%" is left alone: a relative change or points, the claim does not say.
+    return direction, amount, f"{m.group('verb')} {words}".strip()
+
+
+async def _check_move(text: str, v: VerificationV2) -> VerificationV2:
+    """A level checked for one month whose claim also says how it moved since
+    the month before ("rose 8 cents to $38.10", "held steady at 4.0%"). The
+    month before is read from the same series, and the move is held to it.
+    Free: one more read of a series already fetched. Never raises."""
+    try:
+        if v.verdict not in (SUPPORTED, MOSTLY_ACCURATE) or v.tier != TIER_STRUCTURED or not v.evidence:
+            return v
+        ev = v.evidence[0]
+        if ev.get("period_kind") != "monthly" or not ev.get("period_year") or len(v.evidence) != 1:
+            return v
+        parsed = parse_claim(text)
+        spec = parsed.metric
+        if spec is None or spec.source != "BLS" or spec.bls_kind in ("change",) or parsed.is_trend_claim:
+            return v
+        unit = ev.get("unit") or ""
+        said = _said_move(text, unit)
+        if said is None:
+            return v
+        direction, amount, words = said
+        label = ev.get("period_label") or ""
+        month_name = label.split(" ")[0]
+        if month_name not in _SAID_MONTHS:
+            return v
+        month, year = _SAID_MONTHS.index(month_name) + 1, int(ev["period_year"])
+        py, pm = (year - 1, 12) if month == 1 else (year, month - 1)
+        before = await fetch_structured(replace(parsed, year=py, month=pm, present=False))
+        if not before:
+            return v
+        prev, cur = before[0].quantity.magnitude, float(ev["value"])
+        prev_shown, prev_label = before[0].display_value(), f"{_SAID_MONTHS[pm - 1]} {py}"
+        step = 0.01 if unit == "usd" else 0.1 if unit == "percent" else 1.0
+        delta = round(cur - prev, 6)
+        moved = abs(delta) > step / 2
+
+        def size(x: float) -> str:
+            x = abs(x)
+            if unit == "usd":
+                return f"{round(x * 100):.0f} cents" if x < 1 else f"${x:,.2f}"
+            if unit == "percent":
+                return f"{x:.1f} point" + ("" if x <= 1 + 1e-9 else "s")
+            return f"{x:,.0f}"
+        actual = (f"{'up' if delta > 0 else 'down'} {size(delta)} from {prev_shown} in {prev_label}"
+                  if moved else f"the same as in {prev_label} ({prev_shown})")
+
+        verdict = v.verdict
+        if direction == "flat":
+            if not moved:
+                note, verdict = f"It {words} as claimed: {actual}.", verdict
+            elif abs(delta) <= step + 1e-9:
+                note, verdict = (f"The claim says it {words}; it moved by the smallest step reported, "
+                                 f"{actual}."), MOSTLY_ACCURATE
+            else:
+                note, verdict = f"The claim says it {words}, but it did not: {actual}.", CONTRADICTED
+        else:
+            right_way = moved and ((delta > 0) == (direction == "up"))
+            if not right_way:
+                note, verdict = f"The claim says it {words}, but it did not: {actual}.", CONTRADICTED
+            elif amount is not None and abs(abs(delta) - amount) > step / 2 + 1e-9:
+                note, verdict = f"The claim says it {words}; it moved {actual}.", MOSTLY_ACCURATE
+            else:
+                note = f"The move matches too: {actual}."
+        if verdict == CONTRADICTED:
+            v.verdict = CONTRADICTED
+            v.headline = (f"{ev.get('label', 'The figure')} was {ev.get('value_display')} in {label}, as claimed, "
+                          f"but it was {actual}, so the claim's “{words}” is wrong.")
+        elif verdict == MOSTLY_ACCURATE and v.verdict == SUPPORTED:
+            v.verdict = MOSTLY_ACCURATE
+            v.headline = f"{v.headline} {note}"
+            note = ""
+        v.caveats = ([note] if note else []) + list(v.caveats)
+        v.notes.append(f"move since {prev_label} checked against the same series")
+        return v
+    except SourceUnavailable:
+        return v
+    except Exception:  # noqa: BLE001 — the level's answer stands without the move
+        logger.exception("Move check failed for %r", (text or "")[:80])
+        return v
+
+
 async def verify(claim: str, allow_grounding: bool = True,
                  client_ip: Optional[str] = None, said_on=None) -> VerificationV2:
     """Verify a claim. Never raises; every failure becomes a stated reason.
@@ -1229,6 +1368,7 @@ async def _verify_asked(claim: str, allow_grounding: bool = True,
         # Free data only: the period is this service's reading, not the
         # claim's words, and a paid search on a reading is not worth its cost.
         v = await _verify_one(dated[0], False, client_ip)
+        v = await _check_move(dated[0], v)
         v.claim = text
         said = f"{_SAID_MONTHS[said_on.month - 1]} {said_on.day}, {said_on.year}"
         if v.verdict in (SUPPORTED, MOSTLY_ACCURATE):
@@ -1251,11 +1391,11 @@ async def _verify_asked(claim: str, allow_grounding: bool = True,
     else:
         v = await _verify_one(text, allow_grounding, client_ip,
                               said_on=said_on.isoformat() if said_on else "")
+        v = await _check_move(text, v)
         if said_on is None and v.verdict != NO_VERDICT and v.tier in (TIER_STRUCTURED,):
             p = parse_claim(text)
             if p.metric is not None and p.year is None and p.quarter is None:
-                v.caveats = list(v.caveats) + ["The claim names no date, so it was held to the newest figure. "
-                                               "If it was said earlier, give the date it was said."]
+                v.caveats = list(v.caveats) + [_undated_caveat(v)]
     if elsewhere:
         v.caveats = [f"The highlighted text is about {elsewhere}, so the sentence was checked as being about "
                      f"{elsewhere}."] + list(v.caveats)

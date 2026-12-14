@@ -107,12 +107,14 @@ _paused_until = 0.0
 _SHARED_OPEN, _SHARED_CLOSED = 3 * 3600, 30 * 86400
 
 
-def mirror_note(series_id: Optional[str]) -> str:
-    """What to tell the reader when a figure came from FRED, or ""."""
+def mirror_note(series_id: Optional[str], annual: bool = True) -> str:
+    """What to tell the reader when a figure came from FRED, or "". The
+    sentence on averages only for an annual figure: a month is BLS's own."""
     if not series_id or series_id not in _VIA_FRED:
         return ""
-    return ("BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), "
-            "which republishes BLS's series. An annual average computed from its months can differ from BLS's by 0.1.")
+    note = ("BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), "
+            "which republishes BLS's series.")
+    return note + (" An annual average computed from its months can differ from BLS's by 0.1." if annual else "")
 
 
 async def _shared(key: str, ttl: int, load):

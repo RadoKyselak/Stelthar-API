@@ -73,3 +73,110 @@ class TestTheReportsWording:
 
     def test_two_figures_outside_brackets_are_still_a_trend(self):
         assert parse_claim("Unemployment rose from 3.5% in 2023 to 4.0% in 2024").is_trend_claim
+
+
+# ---- How the level moved: "held steady", "rose 8 cents to" ---------------
+#
+# The level was right in all three sentences, but "held steady at 4.0%" was
+# not: October was 4.1%. The move is now held to the month before, read from
+# the same series.
+
+from evidence.datapoint import Datapoint, Period, MONTHLY  # noqa: E402
+from evidence.units import Quantity  # noqa: E402
+from services import verify_v2  # noqa: E402
+from services.verify_v2 import VerificationV2, TIER_STRUCTURED, _check_move, _said_move  # noqa: E402
+from claims.verdict import SUPPORTED, MOSTLY_ACCURATE, CONTRADICTED  # noqa: E402
+from claims.geography import Geography  # noqa: E402
+
+
+def _result(metric, label, value, shown, unit, verdict=SUPPORTED):
+    return VerificationV2(
+        claim="", verdict=verdict, confidence="high", headline=f"Claim says {shown}.",
+        tier=TIER_STRUCTURED,
+        evidence=[{"metric": metric, "label": label, "value": value, "value_display": shown, "unit": unit,
+                   "period_label": "November 2026", "period_kind": "monthly", "period_year": 2026}])
+
+
+def _october(value, family):
+    async def fetch(parsed):
+        assert (parsed.year, parsed.month) == (2026, 10)
+        return [Datapoint(quantity=Quantity(magnitude=value, family=family), metric="m", label="l",
+                          observed=Period(year=2026, kind=MONTHLY, month=10),
+                          geography=Geography.national(), source="BLS", source_url="")]
+    return fetch
+
+
+class TestSaidMove:
+    @pytest.mark.parametrize("text,want", [
+        ("the unemployment rate held steady at 4.0%", ("flat", None)),
+        ("the rate was unchanged at 4.0%", ("flat", None)),
+        ("average hourly earnings rose 8 cents to $38.10", ("up", 0.08)),
+        ("the unemployment rate rose 0.2 percentage point to 4.3%", ("up", 0.2)),
+        ("the unemployment rate fell to 4.0%", ("down", None)),
+    ])
+    def test_reads_the_move(self, text, want):
+        unit = "usd" if "$" in text else "percent"
+        assert _said_move(text, unit)[:2] == want
+
+    @pytest.mark.parametrize("text", [
+        "the unemployment rate was 4.0%",
+        "unemployment is at 4.0%",
+        "the unemployment rate rose 0.3%",          # a move with no level: not this check
+    ])
+    def test_no_move_said(self, text):
+        assert _said_move(text, "percent") is None
+
+
+@pytest.mark.asyncio
+class TestCheckMove:
+    async def test_rose_8_cents_matches(self, monkeypatch):
+        monkeypatch.setattr(verify_v2, "fetch_structured", _october(38.02, "usd"))
+        v = await _check_move("average hourly earnings rose 8 cents to $38.10 in November 2026",
+                              _result("avg_hourly_earnings", "Average hourly earnings", 38.10, "$38.10", "usd"))
+        assert v.verdict == SUPPORTED
+        assert "up 8 cents from $38.02 in October 2026" in v.caveats[0]
+
+    async def test_held_steady_when_it_moved_a_tenth(self, monkeypatch):
+        monkeypatch.setattr(verify_v2, "fetch_structured", _october(4.1, "percent"))
+        v = await _check_move("The unemployment rate held steady at 4.0% in November 2026",
+                              _result("unemployment_rate", "Unemployment rate", 4.0, "4.0%", "percent"))
+        assert v.verdict == MOSTLY_ACCURATE
+        assert "down 0.1 point from 4.1% in October 2026" in v.headline
+
+    async def test_held_steady_when_unchanged(self, monkeypatch):
+        monkeypatch.setattr(verify_v2, "fetch_structured", _october(4.0, "percent"))
+        v = await _check_move("The unemployment rate held steady at 4.0% in November 2026",
+                              _result("unemployment_rate", "Unemployment rate", 4.0, "4.0%", "percent"))
+        assert v.verdict == SUPPORTED
+
+    async def test_wrong_direction_is_contradicted(self, monkeypatch):
+        monkeypatch.setattr(verify_v2, "fetch_structured", _october(38.02, "usd"))
+        v = await _check_move("average hourly earnings fell 8 cents to $38.10 in November 2026",
+                              _result("avg_hourly_earnings", "Average hourly earnings", 38.10, "$38.10", "usd"))
+        assert v.verdict == CONTRADICTED
+        assert "up 8 cents" in v.headline
+
+    async def test_wrong_amount_is_mostly_accurate(self, monkeypatch):
+        monkeypatch.setattr(verify_v2, "fetch_structured", _october(38.02, "usd"))
+        v = await _check_move("average hourly earnings rose 20 cents to $38.10 in November 2026",
+                              _result("avg_hourly_earnings", "Average hourly earnings", 38.10, "$38.10", "usd"))
+        assert v.verdict == MOSTLY_ACCURATE
+
+    async def test_a_wrong_level_is_left_alone(self, monkeypatch):
+        async def never(parsed):
+            raise AssertionError("no second read for a level already wrong")
+        monkeypatch.setattr(verify_v2, "fetch_structured", never)
+        r = _result("unemployment_rate", "Unemployment rate", 4.0, "4.0%", "percent", verdict=CONTRADICTED)
+        v = await _check_move("the unemployment rate rose to 4.5% in November 2026", r)
+        assert v.verdict == CONTRADICTED and not v.caveats
+
+
+class TestUndatedCaveat:
+    def test_names_the_month(self):
+        r = _result("unemployment_rate", "Unemployment rate", 4.0, "4.0%", "percent")
+        assert "the newest month, November 2026" in verify_v2._undated_caveat(r)
+
+    def test_names_the_year_for_an_average(self):
+        r = _result("unemployment_rate", "Unemployment rate", 4.3, "4.3%", "percent")
+        r.evidence[0].update(period_kind="annual", period_label="2025")
+        assert "2025, the newest full year" in verify_v2._undated_caveat(r)
