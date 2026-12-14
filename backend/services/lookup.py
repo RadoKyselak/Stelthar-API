@@ -268,7 +268,7 @@ def _found(text: str, found: List[Datapoint], accessed: Optional[date]) -> Looku
     from evidence.sources import bls
     best = found[0]
     return LookupResult(
-        note=bls.mirror_note(best.series_id) or (best.extra or {}).get("mirror_note", ""),
+        note=bls.mirror_note(best.series_id, best.observed.kind == "annual") or (best.extra or {}).get("mirror_note", ""),
         query=text, ok=True,
         metric=best.metric, label=best.label,
         value=best.display_value(),

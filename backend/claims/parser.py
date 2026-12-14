@@ -85,6 +85,16 @@ _PAYROLLS_CHANGE_RE = re.compile(
     r"[\d,.]+\s*(?:million|thousand|k)?\b",
     re.IGNORECASE,
 )
+# "Total nonfarm payroll employment was essentially unchanged (-6,000)": the
+# jobs report's words for a small change, with the change itself in brackets.
+_PAYROLLS_FLAT_RE = re.compile(
+    r"\b(?:nonfarm\s+)?payroll(?:s\b|\s+employment\b|\s+jobs\b)\s+(?:[a-z]+\s+){0,2}?"
+    r"(?:(?:was|were)\s+)?(?:essentially\s+|virtually\s+|largely\s+|about\s+)?"
+    r"(?:unchanged|little changed|changed little|flat|held steady|edged (?:up|down))\s*"
+    r"\(\s*([+−-]?\s*[\d,.]+\s*(?:million|thousand|k)?)(?:\s+(?:new\s+|net\s+)?jobs)?\s*\)",
+    re.IGNORECASE,
+)
+_BRACKETED_RE = re.compile(r"\(([^()]*)\)")
 # Private payrolls are a part of the total, and no series here is that part.
 _PRIVATE_PAYROLLS_RE = re.compile(r"\bprivate(?:[- ]sector)?\s+(?:nonfarm\s+)?payroll", re.IGNORECASE)
 _PAYROLLS_FELL = frozenset(("fell", "declined", "dropped", "decreased", "contracted", "shrank", "edged down",
@@ -1030,6 +1040,18 @@ def parse_claim(text: str) -> ParsedClaim:
     value_text = _POINT_CHANGE_RE.sub(" ", value_text)
     # "Q2" must not be read as the number 2.
     value_text = _QUARTER_TOKEN_RE.sub(" ", value_text)
+    # "held at 4.0% (6.9 million unemployed)": the figure in brackets is a
+    # second measure said in passing, not a second value of this one. Left
+    # in, the claim read as a trend between two figures. Only when a figure
+    # stands outside the brackets: "unchanged (-6,000 jobs)" is the claim.
+    bracketed = [m for m in _BRACKETED_RE.finditer(value_text) if _all_quantities(m.group(1))]
+    if bracketed:
+        outside = _BRACKETED_RE.sub(" ", value_text)
+        if _all_quantities(outside):
+            said = "; ".join(m.group(1).strip() for m in bracketed)
+            aside = " ".join(filter(None, [aside, f"The claim also says “{said}”; "
+                                                  f"this check covers the main figure only."]))
+            value_text = outside
     # "between 3% and 4%" is one claim with two ends; "3.6%, not 5%" one
     # figure and one ruled out. Neither is a second point in time.
     upper = excluded = None
@@ -1076,6 +1098,14 @@ def parse_claim(text: str) -> ParsedClaim:
             claimed = Quantity(magnitude=-abs(claimed.magnitude), family=claimed.family,
                                approximate=claimed.approximate, raw=claimed.raw,
                                precision=claimed.precision)
+    flat = _PAYROLLS_FLAT_RE.search(raw)
+    if flat and not payrolls and (spec is None or spec.metric in ("nonfarm_employment", "jobs_added")) \
+            and not _PRIVATE_PAYROLLS_RE.search(raw):
+        change = parse_quantity(flat.group(1).replace("−", "-").replace(" ", ""))
+        if change is not None:
+            spec = BY_METRIC.get("jobs_added")
+            claimed = Quantity(magnitude=change.magnitude, family="jobs", approximate=change.approximate,
+                               raw=flat.group(1).strip(), precision=change.precision)
     # "The number of people working part time" is not the population.
     if spec is not None and spec.metric == "population" and _PEOPLE_COUNT_RE.search(raw) \
             and not _POPULATION_WORD_RE.search(raw):
