@@ -203,8 +203,8 @@ def _kind(text: str) -> Optional[str]:
     """What sort of claim a sentence is, or None when there is nothing to check."""
     if _is_statistic(text):
         return STATISTIC
-    from services import derived, regulatory
-    if derived.reads_as_computed(text):
+    from services import derived, regulatory, releases
+    if derived.reads_as_computed(text) or releases.reads(text):
         return STATISTIC
     if regulatory.topic(text):
         return RECORD

@@ -1367,7 +1367,7 @@ async def _verify_asked(claim: str, allow_grounding: bool = True,
     if dated is not None:
         # Free data only: the period is this service's reading, not the
         # claim's words, and a paid search on a reading is not worth its cost.
-        v = await _verify_one(dated[0], False, client_ip)
+        v = await _verify_or_release(dated[0], False, client_ip, said_on)
         v = await _check_move(dated[0], v)
         v.claim = text
         said = f"{_SAID_MONTHS[said_on.month - 1]} {said_on.day}, {said_on.year}"
@@ -1389,8 +1389,7 @@ async def _verify_asked(claim: str, allow_grounding: bool = True,
                 evidence=v.evidence, tier=v.tier, elapsed_seconds=v.elapsed_seconds, parsed=v.parsed,
                 notes=list(v.notes) + ["period taken from the date the claim was said"])
     else:
-        v = await _verify_one(text, allow_grounding, client_ip,
-                              said_on=said_on.isoformat() if said_on else "")
+        v = await _verify_or_release(text, allow_grounding, client_ip, said_on)
         v = await _check_move(text, v)
         if said_on is None and v.verdict != NO_VERDICT and v.tier in (TIER_STRUCTURED,):
             p = parse_claim(text)
@@ -1402,6 +1401,39 @@ async def _verify_asked(claim: str, allow_grounding: bool = True,
     if cut:
         v.caveats = [f"Only one sentence of the highlighted text was checked: \u201c{asked}\u201d"] + list(v.caveats)
     return v
+
+
+async def _verify_or_release(text: str, allow_grounding: bool, client_ip: Optional[str],
+                             said_on=None) -> VerificationV2:
+    """The engine's answer; where it has none, the figures read the way an
+    agency's release states them (services/releases.py). A sentence that reader
+    understands is tried there before any paid search."""
+    from services import releases
+    day = said_on.isoformat() if said_on else ""
+    readable = releases.reads(text)
+    first = releases.dated_by_release(text)     # asked before the engine, which would use last year
+    started = time.monotonic()
+    got = await releases.check(text, said_on) if first else None
+    if got is None:
+        v = await _verify_one(text, allow_grounding and not readable, client_ip, said_on=day)
+        if readable and v.verdict == CONTRADICTED and releases.monthly_move(text):
+            got = await releases.check(text, said_on)
+            if got is None or got.verdict != SUPPORTED:     # only a true monthly figure overturns it
+                return v
+        elif not readable or v.verdict != NO_VERDICT:
+            return v
+        else:
+            got = None if first else await releases.check(text, said_on)
+        if got is None:     # nothing answered: the paid steps still get their turn
+            return await _verify_one(text, True, client_ip, said_on=day) if allow_grounding else v
+    parsed = replace(parse_claim(text), metric=None, claimed_value=None, aside="")
+    out = _verdict_to_result(text, parsed, got, started)
+    if len(got.evidence) > 1:       # each figure beside its own official one
+        out.points = [_point(Verdict(verdict=d.extra["verdict"], confidence=got.confidence, headline="",
+                                     claimed_display=d.extra["claimed"], evidence=[d]), d.label)
+                      for d in got.evidence[:6]]
+    out.notes.append("read as a release states it; checked against the agency's series, no model call")
+    return out
 
 
 async def _verify_one(claim: str, allow_grounding: bool = True,
