@@ -269,3 +269,56 @@ async def test_a_true_monthly_move_is_not_contradicted_by_the_12_month_rate(monk
     true = await verify_v2.verify("Gasoline prices fell 8.6 percent in November 2026", allow_grounding=False)
     false = await verify_v2.verify("Gasoline prices fell 2 percent in November 2026", allow_grounding=False)
     assert (true.verdict, false.verdict) == (SUPPORTED, CONTRADICTED)
+
+
+# ---- A fall is not a rise ----------------------------------------------------
+# Live on 2026-12-21: "Gas prices fell 22% in November 2026" came back
+# Supported, although they had risen 22.2% over that year.
+
+@pytest.mark.parametrize("text,value,comparator", [
+    ("Gas prices fell 22% in November 2026", -22.0, "equals"),
+    ("Consumer prices fell 3.7% in November 2026", -3.7, "equals"),
+    ("Gas prices fell more than 20% in November 2026", -20.0, "less than"),
+    ("Gas prices rose more than 20% in November 2026", 20.0, "greater than"),
+    ("Gas prices fell by at least 5% in 2023", -5.0, "at most"),
+])
+def test_a_fall_is_read_as_a_fall(text, value, comparator):
+    from claims.parser import parse_claim
+    p = parse_claim(text)
+    assert (p.claimed_value.magnitude, p.comparator) == (value, comparator)
+
+
+def test_a_move_in_points_is_not_a_negative_rate():
+    from claims.parser import parse_claim
+    value = parse_claim("Inflation fell 3 points in 2023").claimed_value
+    assert value is None or value.magnitude > 0
+
+
+# ---- A part is not the total --------------------------------------------------
+
+@pytest.mark.parametrize("text", [
+    "Federal spending on Medicare was $900 billion in fiscal year 2025",
+    "Federal spending on Social Security was $1.5 trillion in fiscal year 2025",
+    "The government spent $900 billion on Medicare in 2025",
+    "Federal revenue from tariffs was $195 billion in fiscal year 2025",
+    "Income tax revenue was $2.6 trillion in fiscal year 2025",
+    "The debt held by China was $800 billion",
+])
+def test_a_part_is_not_checked_against_the_total(text):
+    from claims.parser import parse_claim
+    assert parse_claim(text).metric is None
+
+
+@pytest.mark.parametrize("text", [
+    "Federal spending was $7 trillion in fiscal year 2025",
+    "Federal spending for fiscal year 2025 was $7 trillion",
+    "The government spent $7 trillion in fiscal year 2025",
+    "The national debt rose from $27 trillion to $36 trillion",
+    "The federal deficit was $1.8 trillion for the year",
+    "Federal spending was $6.1 trillion for all of 2023",
+    "The federal deficit was $1.7 trillion for the 2023 fiscal year",
+    "Federal revenue was $4.4 trillion for calendar year 2023",
+])
+def test_the_total_is_still_the_total(text):
+    from claims.parser import parse_claim
+    assert parse_claim(text).metric is not None

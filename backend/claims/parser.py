@@ -131,6 +131,22 @@ _PRICES_ROSE_RE = re.compile(
     re.IGNORECASE,
 )
 
+# "Federal spending on Medicare", "revenue from tariffs", "debt held by China":
+# a part of a total, and no series here is that part. Live on 2026-12-21,
+# Medicare's $900 billion was "Contradicted" by all federal spending.
+_TOTALS = frozenset({"federal_outlays", "federal_receipts", "national_debt", "federal_deficit"})
+_NOT_A_PART = (r"(?!fiscal\b|fy\s?\d|\d|\$|all\b|calendar\b|each\b|(?:the|that|this|a)\s+(?:\d+|whole|entire|calendar|fiscal|year|month|quarter|period|same|full|first|second|"
+               r"third|fourth|last|past)\b|january|february|march|april|may|june|july|august|september|october|"
+               r"november|december|the public\b)")
+_PART_OF_TOTAL_RE = re.compile(
+    r"\b(?:spending|outlays|spent|spends|revenues?|receipts|collected|debt|deficit)\b"
+    r"(?:\s+(?:was|were|is|totaled|hit|reached|of))?"
+    r"(?:\s+(?:about\s+|nearly\s+|roughly\s+|around\s+|over\s+|more than\s+)?\$[\d.,]+(?:\s*(?:trillion|billion|million))?)?"
+    rf"\s+(?:on|from|for|held by|owed to)\s+{_NOT_A_PART}[a-z]"
+    r"|\b(?:income|corporate|payroll|excise|estate|tariff|property|sales|customs)\s+(?:tax(?:es)?\s+)?(?:revenues?|receipts)\b",
+    re.IGNORECASE,
+)
+
 # Change-rate series where a fall is a negative value.
 _SIGNED_CHANGE_METRICS = frozenset({
     "real_gdp_growth", "inflation_rate", "core_inflation_rate", "producer_price_inflation",
@@ -140,9 +156,14 @@ _FELL_BY_RE = re.compile(
     r"declines|dropped|drops|decreased|decreases|went down)\s+(?:by\s+)?"
     # "fell at an annual rate of 0.6 percent" is as much a fall as "fell 0.6 percent".
     r"(?:at\s+an?\s+(?:seasonally\s+adjusted\s+)?(?:annual|annualized|annualised)\s+rate\s+of\s+)?"
-    r"(?:about\s+|nearly\s+|roughly\s+|around\s+|almost\s+)?\d",
+    r"(?:about\s+|nearly\s+|roughly\s+|around\s+|almost\s+|more than\s+|over\s+|at least\s+|less than\s+|"
+    r"under\s+|just over\s+|just under\s+|as much as\s+)?"
+    # "inflation fell 3 points" is how far a rate moved, not a rate below zero.
+    r"\d(?![\d.]*\s*(?:percentage\s+)?points?\b)",
     re.IGNORECASE,
 )
+# "fell more than 20%" is a change below -20.
+_FALL_SWAPS = {"greater than": "less than", "less than": "greater than", "at least": "at most", "at most": "at least"}
 
 _PRESENT_TENSE_RE = re.compile(
     r"\b(is|are|currently|right now|today|now|as of today|at present)\b", re.IGNORECASE
@@ -1113,6 +1134,8 @@ def parse_claim(text: str) -> ParsedClaim:
     # "34.4 hours" is not a value of whatever measure the sentence also names.
     if spec is not None and _in_a_foreign_unit(raw, claimed):
         spec = None
+    if spec is not None and spec.metric in _TOTALS and _PART_OF_TOTAL_RE.search(raw):
+        spec = None
     # "Prices rose 3.4% over the year": prices in general, so CPI inflation.
     # Only at the start, so "egg prices rose" never becomes overall inflation.
     if spec is None and claimed is not None and claimed.family == "percent" \
@@ -1129,8 +1152,11 @@ def parse_claim(text: str) -> ParsedClaim:
         )
 
     # "GDP fell 2.2%" is a growth rate of -2.2%; "inflation fell to 3%" is a level.
-    if (claimed is not None and spec is not None and spec.metric in _SIGNED_CHANGE_METRICS
-            and claimed.magnitude > 0 and _FELL_BY_RE.search(raw)):
+    # So for every 12-month rate: "gas prices fell 22%" is not a 22% rise.
+    fell = bool(claimed is not None and spec is not None
+                and (spec.metric in _SIGNED_CHANGE_METRICS or (spec.bls_kind == "cpi_yoy" and claimed.family == "percent"))
+                and claimed.magnitude > 0 and _FELL_BY_RE.search(raw))
+    if fell:
         claimed = Quantity(
             magnitude=-claimed.magnitude, family=claimed.family,
             approximate=claimed.approximate, raw=claimed.raw, precision=claimed.precision,
@@ -1158,6 +1184,8 @@ def parse_claim(text: str) -> ParsedClaim:
         reason = "no wired-up series matches this claim"
 
     comparator = "between" if upper is not None else _extract_comparator(raw)
+    if fell:
+        comparator = _FALL_SWAPS.get(comparator, comparator)
     if excluded is not None and excluded.family == "unknown" and claimed is not None:
         excluded = Quantity(magnitude=excluded.magnitude, family=claimed.family, approximate=excluded.approximate,
                             raw=excluded.raw, precision=excluded.precision)

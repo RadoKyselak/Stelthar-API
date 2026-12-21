@@ -138,7 +138,8 @@ def _data_source(e: Dict[str, Any]) -> Dict[str, Any]:
         "official": True,
         "agency": f"{publisher} (via FRED)" if src.upper() == "FRED" and publisher else agency_name(src),
         "agency_short": agency_short(src),
-        "dataset": dataset_name(src, sid, basis),
+        # "(via FRED)" above already says where it was read; not "FRED" twice.
+        "dataset": "" if src.upper() == "FRED" and publisher else dataset_name(src, sid, basis),
         "identifier": identifier(src, sid, table=e.get("table"), as_of=e.get("as_of")),
         "measure": e.get("label") or "",
         "value": e.get("value_display") or "",

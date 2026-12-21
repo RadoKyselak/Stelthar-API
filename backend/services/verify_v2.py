@@ -1394,7 +1394,10 @@ async def _verify_asked(claim: str, allow_grounding: bool = True,
         if said_on is None and v.verdict != NO_VERDICT and v.tier in (TIER_STRUCTURED,):
             p = parse_claim(text)
             if p.metric is not None and p.year is None and p.quarter is None:
-                v.caveats = list(v.caveats) + [_undated_caveat(v)]
+                # One note about the date: this one says which period, so
+                # the release reader's shorter one goes.
+                v.caveats = [c for c in v.caveats if not c.startswith("The claim doesn't name the year")] \
+                    + [_undated_caveat(v)]
     if elsewhere:
         v.caveats = [f"The highlighted text is about {elsewhere}, so the sentence was checked as being about "
                      f"{elsewhere}."] + list(v.caveats)
