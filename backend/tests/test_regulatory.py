@@ -34,7 +34,8 @@ LABELS = {
                                            "and exercise to improve glycemic control in adults with type 2 "
                                            "diabetes mellitus."]}],
     "WEGOVY": [{"set_id": "s2", "openfda": {"brand_name": ["WEGOVY"], "generic_name": ["SEMAGLUTIDE"]},
-                "indications_and_usage": ["WEGOVY is indicated to reduce excess body weight and maintain "
+                "indications_and_usage": ["WEGOVY is indicated to reduce the risk of major adverse cardiovascular events "
+                                          "and to reduce excess body weight and maintain "
                                           "weight reduction long term in adults with obesity."]}],
     "ZOLOFT": [{"set_id": "s3", "openfda": {"brand_name": ["ZOLOFT"], "generic_name": ["SERTRALINE"]},
                 "boxed_warning": ["WARNING: SUICIDAL THOUGHTS AND BEHAVIORS Antidepressants increased the risk."],

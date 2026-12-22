@@ -78,6 +78,10 @@ _REASONS = {
         "The official figure found is far from the claim's, so the claim may be about something else.",
         "Check this claim on its own, naming the measure and the place.",
     ),
+    V.HALF_READ: (
+        "The claim adds a condition this check does not read.",
+        "Check the condition on its own.",
+    ),
     V.PARTLY_CHECKED: (
         "Part of this sentence matches the official figure; another figure in it was not checked.",
         "Check the other figure on its own, naming what it measures.",

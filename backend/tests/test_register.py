@@ -146,3 +146,67 @@ def test_register_claims_are_a_topic_for_routing():
     assert regulatory.topic("The EPA finalized a rule limiting PFAS in drinking water in 2024.") == "register"
     assert "Federal Register" in regulatory.search_hint("Biden signed 162 executive orders.")
     assert regulatory.topic("The unemployment rate was 3.6% in 2023.") == ""
+
+
+# ---------------------------------------------------------------- which order, which day
+CITIZEN = _order(14160, "Protecting the Meaning and Value of American Citizenship", "2025-01-20", "donald-trump", "Donald Trump")
+CITIZEN_2 = _order(14418, "Continuing To Protect the Meaning and Value of American Citizenship", "2026-08-06", "donald-trump",
+                   "Donald Trump")
+
+
+@pytest.mark.parametrize("when,want", [
+    ("on January 20, 2025", SUPPORTED), ("in January 2025", SUPPORTED), ("in 2026", SUPPORTED),
+    ("on March 3, 2025", CONTRADICTED), ("in March 2025", CONTRADICTED), ("in 2019", CONTRADICTED),
+])
+async def test_the_order_signed_when_the_claim_says(register_api, monkeypatch, when, want):
+    monkeypatch.setattr("tests.test_register.ORDERS", [CITIZEN_2, CITIZEN])
+    v = await register.check(f"Donald Trump signed the birthright citizenship executive order {when}.")
+    assert v is not None and v.verdict == want, v and v.headline
+
+
+@pytest.mark.parametrize("claim,want", [
+    ("Barack Obama issued more than 500 executive orders during his eight years.", CONTRADICTED),
+    ("Barack Obama issued more than 250 executive orders over his two terms.", SUPPORTED),
+])
+async def test_a_count_over_the_whole_presidency(register_api, claim, want):
+    v = await regulatory.check(claim, __import__("claims.parser", fromlist=["x"]).parse_claim(claim))
+    assert v is not None and v.verdict == want and "276" in v.headline
+
+
+async def test_a_length_of_time_the_president_did_not_serve_is_left_alone(register_api):
+    assert await register._order_count("Barack Obama issued 276 executive orders during his four years.", None,
+                                       register._EO_COUNT.search("Obama issued 276 executive orders")) is None
+
+
+async def test_initials_are_spelled_out(register_api):
+    v = await register.check("Trump signed an executive order withdrawing from the WHO on his first day.")
+    assert v is not None and v.verdict == SUPPORTED and "14155" in v.headline
+
+
+# ---------------------------------------------------------------- what became of an order
+@pytest.mark.parametrize("claim,want", [
+    ("Trump revoked Biden's executive order on artificial intelligence.", SUPPORTED),
+    ("Biden's executive order on artificial intelligence was revoked in 2025.", SUPPORTED),
+    ("Biden's executive order on artificial intelligence is still in effect.", CONTRADICTED),
+    ("Obama revoked Biden's executive order on artificial intelligence.", CONTRADICTED),
+])
+async def test_the_fate_of_an_order(register_api, monkeypatch, claim, want):
+    revoked = dict(AI, executive_order_notes="Revoked by: EO 14148, January 20, 2025")
+    by = _order(14148, "Initial Rescissions of Harmful Executive Orders and Actions", "2025-01-20", "donald-trump",
+                "Donald Trump")
+    monkeypatch.setattr("tests.test_register.ORDERS", [revoked, by])
+    v = await register.check(claim)
+    assert v is not None and v.verdict == want, v and v.headline
+
+
+async def test_an_order_with_no_note_is_never_called_in_effect(register_api):
+    assert await register._order_status("Biden's executive order on artificial intelligence is still in effect.") is None
+
+
+@pytest.mark.parametrize("claim,want", [
+    ("Barack Obama signed more executive orders than Joe Biden did.", SUPPORTED),
+    ("Joe Biden signed more executive orders than Barack Obama did.", CONTRADICTED),
+])
+async def test_two_presidents_orders_are_both_counted(register_api, claim, want):
+    v = await register.check(claim)
+    assert v is not None and v.verdict == want and "276" in v.headline and "162" in v.headline

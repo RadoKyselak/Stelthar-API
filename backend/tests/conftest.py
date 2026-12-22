@@ -61,6 +61,7 @@ def finder_off(monkeypatch):
     import config
     monkeypatch.setattr(config, "AI_FINDER", False)
     monkeypatch.setattr(config, "AI_INTERPRETER", False)
+    monkeypatch.setattr(config, "AI_READER", False)
 
 
 @pytest.fixture(autouse=True)

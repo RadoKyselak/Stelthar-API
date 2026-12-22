@@ -247,6 +247,7 @@ class Read:
     signer: str = ""
     year: Optional[int] = None
     month: Optional[int] = None    # set with year when the claim names a month but no day
+    season: Optional[Tuple[str, int]] = None        # ("summer", 2020)
     day: Optional[date] = None
 
 
@@ -373,6 +374,8 @@ def read(text: str) -> Optional[Read]:
         if mm:
             r.month = next(i for i, x in enumerate(_MONTHS) if x.startswith(mm.group(1).lower()[:3])) + 1
             r.year = int(mm.group(2))
+    if (sm := _SEASON.search(rest_no_cong)) and not r.day and not r.month:
+        r.season, r.year = (sm.group("s").lower(), int(sm.group("y"))), int(sm.group("y"))
 
     # Anything numeric left over (a dollar figure, a count) is a claim about
     # the bill's content, which this check does not cover.
@@ -736,10 +739,22 @@ def _president(d: Optional[date]) -> Tuple[str, str]:
     return best
 
 
+# "the summer of 2020", "late 2017": the months each can mean, read widely, so
+# that only a clear mismatch counts against a claim.
+_SEASON = re.compile(r"(?<!\bby )(?<!\bby the )(?<!\bbefore )(?<!\bbefore the )(?<!\buntil )(?<!\buntil the )(?<!\bsince )(?<!\bsince the )"
+                     r"(?<!\bafter )(?<!\bafter the )(?<!\bthrough )(?<!\bthrough the )\b(?P<s>spring|summer|fall|autumn|early|mid|late|end|start|beginning|middle)(?:\s+(?:of|in))?"
+                     r"[\s-]+(?P<y>(?:19|20)\d\d)\b", re.I)
+_MONTHS_OF = {"spring": (3, 6), "summer": (6, 9), "fall": (9, 12), "autumn": (9, 12), "early": (1, 5), "mid": (4, 9),
+              "middle": (4, 9), "late": (8, 12), "end": (10, 12), "start": (1, 3), "beginning": (1, 3)}
+
+
 def _same_when(r: Read, d: Optional[date]) -> bool:
-    """Whether a date fits the claim's date, month or year."""
+    """Whether a date fits the claim's date, month, season or year."""
     if d is None:
         return False
+    if r.season and not r.day and not r.month:
+        a, b = _MONTHS_OF[r.season[0]]
+        return d.year == r.season[1] and a <= d.month <= b
     if r.day:
         return d == r.day
     if r.month:
@@ -756,6 +771,10 @@ def _when_ok(r: Read, e: Optional[Event]) -> Optional[str]:
     if r.month:
         return (f"That was in {_MONTHS[e.day.month - 1].title()} {e.day.year}, "
                 f"not {_MONTHS[r.month - 1].title()} {r.year}.")
+    if r.season and e.day.year == r.year:
+        return (f"That was in {_MONTHS[e.day.month - 1].title()}, "
+                f"not {'the ' if r.season[0] not in ('early', 'mid', 'late') else ''}{r.season[0]}"
+                f"{' of' if r.season[0] in ('end', 'start', 'beginning', 'middle') else ''} {r.year}.")
     return f"That was in {e.day.year}, not in {r.year}."
 
 
@@ -1045,7 +1064,8 @@ async def check(text: str, parsed=None) -> Optional[Verdict]:
 
 # ------------------------------------------------------------------ a bill found by its name, live
 
-_NAMED_BILL = re.compile(r"\b((?:[A-Za-z][\w'’-]*\s+){1,12}?(?:Act|Bill))\b(?:\s+of\s+((?:19|20)\d{2}))?", re.I)
+_NAMED_BILL = re.compile(r"\b((?:[A-Za-z][\w'’-]*\s+){1,12}?(?:Act|Bill))\b"
+                         r"(?:\s+of\s+((?:19|20)\d{2})|\s+for\s+(?:fiscal\s+year\s+|FY\s?)((?:19|20)\d{2}))?", re.I)
 _PLAIN_WORDS = frozenset("senate house congress vote votes voted voting result results tally roll call how did what "
                          "was were is the for on of and to latest last new big".split())
 
@@ -1092,6 +1112,24 @@ async def _titles_index(bills_: List[Tuple[int, str, int]]) -> dict:
     return {"store": store, "key": key, "have": have}
 
 
+async def _named_live(name: str, cong: Optional[int]) -> Optional[Tuple[int, str, int, str]]:
+    """GovInfo's title search on the name as written, then without the words
+    in front of it ("did the House pass the Laken Riley Act")."""
+    from evidence.sources import govinfo
+    words = name.split()
+    starts = [i for i, w in enumerate(words) if w[:1].isupper() or w[:1].isdigit()] or [0]
+    tries = []
+    for i in starts:
+        phrase = " ".join(words[i:])
+        if len(words) - i >= 2 and words[i].lower() not in _PLAIN_WORDS | {"did", "does", "do", "has"}:
+            tries.append(phrase)
+    for phrase in tries[:3]:
+        hit = await govinfo.bill_named(phrase, cong)
+        if hit is not None:
+            return hit
+    return None
+
+
 async def find_by_name(text: str) -> Optional[Ref]:
     """A federal bill named in the text that the list of well-known acts does
     not know, matched against the titles of the bills Congress voted on, read
@@ -1102,7 +1140,19 @@ async def find_by_name(text: str) -> Optional[Ref]:
         words = [w for w in _words(m.group(1)) if w not in _PLAIN_WORDS]
         if len(words) < 2:
             continue
-        year = int(m.group(2)) if m.group(2) else None
+        # The act for fiscal year 2021 was passed in 2020, and is not the act for 2027.
+        year = int(m.group(2)) if m.group(2) else int(m.group(3)) - 1 if m.group(3) else None
+        name = m.group(1) + (f" for Fiscal Year {m.group(3)}" if m.group(3) else "")
+        try:
+            hit = await _named_live(name, congress_of(year) if year else None)
+        except SourceUnavailable as e:
+            logger.warning("Bill name search skipped: %s", e)
+            hit = None
+        if hit is None and m.group(3):
+            continue                        # one of a yearly series: the titles below differ only by the year
+        if hit is not None:
+            return Ref("federal", kind=hit[1], number=hit[2], name=m.group(0), canonical=hit[3].strip(),
+                       congress=hit[0], congress_from="act", span=m.span())
         congresses = [congress_of(year)] if year else [congress_of(_today().year), congress_of(_today().year) - 1]
         for cong in congresses:
             bills_ = await _voted_bills(cong)

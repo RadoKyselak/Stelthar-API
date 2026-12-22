@@ -30,7 +30,8 @@ from claims.metrics import MetricSpec
 from claims.parser import ParsedClaim, parse_claim
 from claims.verdict import (
     ALTERNATE_MEASURE, GEOGRAPHY_UNSUPPORTED, HIGH, LOW, MEDIUM, MISLEADING, MOSTLY_ACCURATE,
-    NO_SERIES, NO_VALUE_IN_CLAIM, NO_VERDICT, NOT_EMPIRICAL, PERIOD_UNAVAILABLE, SUPPORTED, CONTRADICTED, UNSURE_READING, PERIOD_NOT_STATED, Verdict,
+    NO_SERIES, NO_VALUE_IN_CLAIM, NO_VERDICT, NOT_EMPIRICAL, PERIOD_UNAVAILABLE, SUPPORTED, CONTRADICTED, UNSURE_READING, HALF_READ, PERIOD_NOT_STATED, TREND_CLAIM,
+    UNRESOLVED_PERIOD, Verdict,
     assess,
     _phrase_for,
 )
@@ -45,6 +46,7 @@ from evidence.sources import bea as bea_source
 from evidence.sources import bls as bls_source
 from evidence.sources import census as census_source
 from evidence.sources import eia_prices
+from evidence.units import PERCENT
 from evidence.sources import treasury as treasury_source
 from evidence.sources import usaspending as usaspending_source
 
@@ -861,23 +863,86 @@ async def _verify_two_points(text: str, parsed: ParsedClaim, started: float) -> 
 
 async def _interpreted(text: str, parse_text: str, parsed: ParsedClaim, client_ip: Optional[str],
                        started: float, note: str = "") -> Optional[VerificationV2]:
-    """The claim read by the interpreter and answered by the engine, or None."""
-    from services import interpret
-    q = await interpret.interpret(parse_text, client_ip)
-    if q is None:
-        return None
-    v = await interpret.run(q, parse_text, parsed)
-    if v is None or v.verdict == NO_VERDICT:
-        return None
-    v = interpret.cap(v)
+    """The claim read by one small call and answered by the engine, or None."""
+    from services import interpret, reader
+    if reader.available():
+        r = await reader.read(parse_text, client_ip)
+        v = await reader.judge(r, parse_text, parsed) if r is not None else None
+        if v is None or (v.verdict == NO_VERDICT and v.reason != NO_VALUE_IN_CLAIM):
+            return None
+        said = "; ".join(r.describe)
+        cached, cost, calls = r.cached, r.cost_usd, r.model_calls
+    else:
+        q = await interpret.interpret(parse_text, client_ip)
+        if q is None:
+            return None
+        v = await interpret.run(q, parse_text, parsed)
+        if v is None or v.verdict == NO_VERDICT:
+            return None
+        v = interpret.cap(v)
+        said, cached, cost, calls = q.describe(), q.cached, q.cost_usd, q.model_calls
     shown = parsed
     if v.evidence and v.evidence[0].geography.level != "nation":
         shown = replace(parsed, geography=v.evidence[0].geography)
     result = _verdict_to_result(text, replace(shown, aside=""), v, started)
     result.tier = "dataset"
-    result.model_calls = q.model_calls
-    result.notes.append(f"interpreted ({'cached' if q.cached else f'${q.cost_usd:.5f}'}): {q.describe()}"
+    result.model_calls = calls
+    result.notes.append(f"interpreted ({'cached' if cached else f'${cost:.5f}'}): {said}"
                         + (f"; {note}" if note else "") + "; figure from the agency")
+    return result
+
+
+_ONE_IN = re.compile(r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine)\s+(?:in|out of)\s+(?:every\s+)?"
+                     r"(?:\d{1,3}(?![\d,])|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b", re.I)
+
+
+_OF_EVERYONE = re.compile(
+    r"\s*(?:of\s+)?(?:(?:all|the|every|our|us|these|american|u\.?s\.?|total)\s+)*(?:"
+    r"people|persons?|americans?|residents?|adults?|workers?|households?|families|homes|us|citizens|children|kids|teens?|teenagers?|"
+    r"women|men|seniors?|(?:black|white|hispanic|latino|asian|young|older|working[- ]age)\s+\w+|\w+ans|\w+ers|"
+    r"(?:is|are|was|were|has|have|had|lacks?|lacked|lived?|lives|went|goes|go|did|does|do|in)\b|[,.;?!]|$)", re.I)
+
+
+def _share_in_words(parsed: ParsedClaim, text: str) -> ParsedClaim:
+    """"One in twelve had no insurance" states 8.3%, and "3 in 10" states 30%,
+    not 3%."""
+    m = _ONE_IN.search(text) if parsed.metric is not None else None
+    if m is None:
+        return parsed
+    from services import compute
+    if parsed.claimed_value is not None:
+        of_share = re.sub(r"[^\d.]", "", parsed.claimed_value.raw or "") in \
+            re.findall(r"\d+", compute.digits(m.group(0)))
+        if not of_share:
+            return parsed               # another figure is the claim's
+    q, held = compute.amount(m.group(0)), compute.how(text, m.group(0))
+    if q is None or q.family != PERCENT or parsed.metric.family != PERCENT:
+        return replace(parsed, claimed_value=None)
+    if not _OF_EVERYONE.match(text[m.end():]):
+        # "One in four unemployed Americans", "three out of four states": a
+        # share of something else, which this metric does not measure.
+        return replace(parsed, claimed_value=None, metric=None)
+    # Its two numbers would otherwise read as two figures.
+    again = parse_claim(f"{text[:m.start()]}{q.magnitude:.1f}% of{text[m.end():]}")
+    if again.metric is None or again.metric.metric != parsed.metric.metric:
+        again = parsed
+    return replace(again, text=parsed.text, claimed_value=q, comparator="equals" if held == "nearly" else held)
+
+
+async def _half_read(text: str, parse_text: str, parsed: ParsedClaim, v: Verdict, phrase: str,
+                     allow_grounding: bool, client_ip: Optional[str], started: float) -> VerificationV2:
+    """The rules judged the claim without the phrase that changes it
+    ("strictly along party lines"). The reader takes it whole; without one,
+    the official record is shown and no verdict given."""
+    if allow_grounding:
+        whole = await _interpreted(text, parse_text, parsed, client_ip, started, note=f"the rules do not read \u201c{phrase}\u201d")
+        if whole is not None:
+            return whole
+    held = replace(v, verdict=NO_VERDICT, confidence=LOW, reason=HALF_READ)
+    result = _verdict_to_result(text, replace(parsed, aside=""), held, started)
+    result.caveats = [f"The claim also says \u201c{phrase}\u201d, which this check does not read, so there is no verdict."] \
+        + list(result.caveats)
+    result.notes.append("the rules read only part of the claim; the record is shown without a verdict")
     return result
 
 
@@ -1177,6 +1242,8 @@ _MOVE_RE = re.compile(
     r"(?:\s+by)?(?P<amount>\s+(?:[^.;:]|\.(?=\d)){1,40}?)?\s+to\b", re.I)
 _DOWN_VERBS = {"fell", "fallen", "declined", "dropped", "decreased", "edged down", "ticked down",
                "went down", "slipped", "dipped"}
+_OTHER_SPAN_RE = re.compile(r"\b(?:years?|yearly|annual\w*|decades?|since|quarters?|12 months|twelve months)\b", re.I)
+_TO_A_DATE_RE = re.compile(r"\s*(?:the\s+)?(?:" + "|".join(_MONTH_NAMES) + r"|(?:19|20)\d\d\b)", re.I)
 _POINTS_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:percentage\s+)?points?\b", re.I)
 _CENTS_RE = re.compile(r"(\d+(?:\.\d+)?)\s*cents?\b", re.I)
 
@@ -1191,6 +1258,8 @@ def _said_move(text: str, unit: str) -> Optional[Tuple[str, Optional[float], str
         return None
     direction = "down" if m.group("verb").lower() in _DOWN_VERBS else "up"
     words = (m.group("amount") or "").strip()
+    if _OTHER_SPAN_RE.search(words) or _TO_A_DATE_RE.match(text, m.end()):
+        return None                 # "rose 4.1% over the year to December": not the move since last month
     amount = None
     if words:
         pts, cents = _POINTS_RE.search(words), _CENTS_RE.search(words)
@@ -1207,6 +1276,20 @@ def _said_move(text: str, unit: str) -> Optional[Tuple[str, Optional[float], str
                 amount = abs(q.magnitude)
         # "%" is left alone: a relative change or points, the claim does not say.
     return direction, amount, f"{m.group('verb')} {words}".strip()
+
+
+async def _move_as_reported(parsed: ParsedClaim, year: int, month: int, py: int, pm: int,
+                            revision: dict) -> Optional[Tuple[float, float]]:
+    """(the month, the month before) as the archive the claim matches has them."""
+    from datetime import date
+    from services import derived
+    s = (derived._FIRST_PRINT.get(parsed.metric.metric) or {}).get("M") if parsed.metric else None
+    if s is None or parsed.metric.metric == "jobs_added" or not revision.get("archive"):
+        return None
+    day = date.fromisoformat(revision["archive"])
+    now = await derived._as_published(parsed.metric.metric, s, date(year, month, 1), day)
+    before = await derived._as_published(parsed.metric.metric, s, date(py, pm, 1), day)
+    return (now, before) if now is not None and before is not None else None
 
 
 async def _check_move(text: str, v: VerificationV2) -> VerificationV2:
@@ -1271,6 +1354,21 @@ async def _check_move(text: str, v: VerificationV2) -> VerificationV2:
                 note, verdict = f"The claim says it {words}; it moved {actual}.", MOSTLY_ACCURATE
             else:
                 note = f"The move matches too: {actual}."
+        if verdict == CONTRADICTED and direction != "flat" and v.revision:
+            # The claim quotes the first report, since revised. Its move is
+            # held to the month before as it stood in that same report.
+            then = await _move_as_reported(parsed, year, month, py, pm, v.revision)
+            if then is None:
+                return v
+            if (then[0] - then[1] > step / 2) if direction == "up" else (then[1] - then[0] > step / 2):
+                v.caveats.append(f"As first reported it {words}, from {then[1]:g}% in {prev_label}; "
+                                 f"both months have been revised since.")
+                return v
+            v.verdict = CONTRADICTED
+            v.headline = (f"{ev.get('label', 'The figure')} was first reported as {then[0]:g}% in {label}, as claimed, but "
+                          f"{prev_label} was {then[1]:g}% in the same report, so the claim's “{words}” is wrong.")
+            v.notes.append(f"move since {prev_label} checked against the first reports")
+            return v
         if verdict == CONTRADICTED:
             v.verdict = CONTRADICTED
             v.headline = (f"{ev.get('label', 'The figure')} was {ev.get('value_display')} in {label}, as claimed, "
@@ -1449,10 +1547,11 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
             headline="No claim was provided.", reason="claim_states_no_checkable_value",
         )
 
-    from services import derived
+    from services import derived, reader
     from claims.parser import plain_dates
-    parse_text, office_note = derived.took_office(plain_dates(text))
-    parsed = parse_claim(parse_text)
+    from claims import coverage
+    parse_text, office_note = derived.took_office(coverage.not_until(plain_dates(coverage.asserted(text))))
+    parsed = _share_in_words(parse_claim(parse_text), parse_text)
     if office_note:
         parsed = replace(parsed, aside=office_note)
     blocked = _structured_is_applicable(parsed)
@@ -1486,12 +1585,18 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
         from services import regulatory
         computed = await regulatory.check(parse_text, parsed)
         how = "checked against the agency's own record; no model call"
-    if computed is None:
+    past = parsed.year is None and bool(coverage.past_time(parse_text))
+    if computed is None and not past:
         # No figure stated: a direction or a judgment ("is inflation going
         # down", "is unemployment high"), answered from the series itself.
         from services import context
         computed = await context.check(parse_text, parsed)
+        computed = computed and replace(computed, rule="context")
         how = "answered from the agency's full series; no model call"
+    overlooked = (coverage.overlooked(parse_text, computed.rule, computed.verdict == CONTRADICTED)
+                  or coverage.place_missed(parse_text, computed)) if computed is not None else None
+    if overlooked and computed.verdict != NO_VERDICT:
+        return await _half_read(text, parse_text, parsed, computed, overlooked, allow_grounding, client_ip, started)
     if computed is not None:
         # The computed check covers the whole claim, records included.
         result = _verdict_to_result(text, replace(parsed, aside=office_note), computed, started)
@@ -1503,6 +1608,17 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
         if two is not None and (two.verdict != NO_VERDICT or not allow_grounding):
             return two
     structured_ran = False
+    if blocked is None and "mind" in coverage.kinds(parse_text):
+        blocked = NOT_EMPIRICAL         # "most Americans want the minimum wage abolished" is not about the wage
+    unplaced = ""
+    if past and (blocked is None or parsed.geography and blocked == GEOGRAPHY_UNSUPPORTED
+                 and coverage.past_time(f"when {parsed.geography.name}")):
+        # "Unemployment never dipped under 7% in his first term": today's 4.0% settles nothing.
+        blocked, unplaced = UNRESOLVED_PERIOD, ("The claim is about a past time it does not date, so the newest figure "
+                                                "can't settle it.")
+    elif blocked is None and parsed.claimed_value is None and parsed.geography is not None and parsed.geography.level == "state" \
+            and len(coverage.states_named(parse_text)) > 1:
+        blocked, unplaced = TREND_CLAIM, "The claim compares states; one state's figure can't settle it."
 
     if blocked is None:
         structured_ran = True
@@ -1598,9 +1714,20 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
                         parsed=_parsed_summary(parsed),
                         notes=["rules' reading looked wrong (figures 20x apart); not re-read on free data"])
             verdict = _soften_for_alternate_measure(parsed, base)
+            overlooked = coverage.overlooked(parse_text, "figure", verdict.verdict == CONTRADICTED) \
+                or coverage.place_missed(parse_text, verdict)
+            if overlooked and verdict.verdict != NO_VERDICT:
+                return await _half_read(text, parse_text, parsed, verdict, overlooked, allow_grounding, client_ip,
+                                        started)
             if verdict.verdict == NO_VERDICT and verdict.reason == NO_VALUE_IN_CLAIM and verdict.evidence:
                 from services.lookup import reads_as_claim
-                if not reads_as_claim(text):
+                if allow_grounding and reader.available() and coverage.asserts(text):
+                    # "A bigger deficit in 2021 than in 2020" states no figure
+                    # the rules can see, but it is a claim, not a lookup.
+                    whole = await _interpreted(text, parse_text, parsed, client_ip, started, note="no figure stated")
+                    if whole is not None and whole.verdict != NO_VERDICT:
+                        return whole
+                if not reads_as_claim(text) and "mind" not in coverage.kinds(parse_text):
                     # "unemployment rate in Ohio": a figure named, not a claim
                     # made. The official figure is the answer; a paid search
                     # could only say there is nothing to judge.
@@ -1619,6 +1746,11 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
             # number, stated period, zero model calls.
             if verdict.verdict != NO_VERDICT or not allow_grounding:
                 return await _with_trend(_verdict_to_result(text, parsed, fallback, started), parsed, fallback)
+            # The reader costs a fiftieth of a search and judges the claim whole.
+            if reader.available():
+                got = await _interpreted(text, parse_text, parsed, client_ip, started)
+                if got is not None:
+                    return got
             # Otherwise fall through — grounding may still resolve it, and the
             # structured figure is carried along as context.
             hint = (
@@ -1661,7 +1793,7 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
         )
     else:
         unresolved_reason = blocked or NO_SERIES
-        unresolved_headline = "None of the official data series we check covers this claim."
+        unresolved_headline = unplaced or "None of the official data series we check covers this claim."
 
     local = await _named_local(text, parsed, started)
     if local is not None:
@@ -1697,17 +1829,23 @@ async def _verify_one(claim: str, allow_grounding: bool = True,
         # published fact-checks and the web search instead.
         return await _source_down(text, parsed, down, True, client_ip, started, said_on)
 
+    # The reader: the claim translated into parts by one small call, each
+    # judged exactly from agency data.
+    from services import dataset_tier
+    first = reader.available()
+    if first:
+        got = await _interpreted(text, parse_text, parsed, client_ip, started)
+        if got is not None:
+            return got
     # Before any web search: look for the figure in a government dataset.
     # Costs one small model call at most, often nothing (cached picks).
-    from services import dataset_tier
     ds = await dataset_tier.verify(text, parsed, client_ip, started)
     if ds is not None:
         return ds
-    # The interpreter: the claim read into a query (measure, place, period,
-    # operation) by one small call, answered by the engine from agency data.
-    got = await _interpreted(text, parse_text, parsed, client_ip, started)
-    if got is not None:
-        return got
+    if not first:
+        got = await _interpreted(text, parse_text, parsed, client_ip, started)
+        if got is not None:
+            return got
     # Then Claude, with the same datasets as tools: about $0.002, against a
     # web search's ~$0.03, and the figure is still the agency's own. Those
     # tools hold statistics, not FDA or FTC records, so an FDA or FTC claim

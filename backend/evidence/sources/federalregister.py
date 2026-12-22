@@ -17,7 +17,7 @@ from evidence.sources import SourceUnavailable
 _BASE = "https://www.federalregister.gov/api/v1/documents.json"
 _HOUR = 3600
 _FIELDS = ("title", "type", "action", "abstract", "html_url", "publication_date", "effective_on",
-           "signing_date", "executive_order_number", "president", "document_number")
+           "signing_date", "executive_order_number", "executive_order_notes", "president", "document_number")
 
 RULE, PROPOSED = "RULE", "PRORULE"
 

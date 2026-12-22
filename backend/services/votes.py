@@ -20,7 +20,7 @@ here. A name missing from a roll call is never read as a "no" vote.
 import asyncio
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -95,6 +95,10 @@ _CONGRESS_CUE = re.compile(r"\bSenat\w+|\bHouse\b|\bCongress\w*|\bRep\.|\bSen\.|
                            r"\bbill\b|\bAct\b|\bamendment\b|\bresolution\b|\bnominat\w+|\bconfirm\w*")
 _SCAN_SESSIONS = 24   # twelve years back, when the claim names no year
 _SCAN_BATCH = 6
+
+# The branches that read whether a thing passed and by what count, not who
+# voted which way ("confirmed with broad Democratic support").
+OUTCOME = "votes_outcome"
 
 _LAWS = re.compile(
     r"\b(?:the\s+)?(?P<c>\d{2,3})(?:st|nd|rd|th)\s+Congress\s+(?:has\s+|had\s+)?(?:only\s+|just\s+)?"
@@ -215,8 +219,41 @@ def _party_read(text: str, at: int) -> Optional[Read]:
     hit = m if m and at - m.end() <= 40 else None
     if hit is None and after is not None and at - after.end() <= 6:
         hit = after
-    if hit is None:
-        return None
+    return _party_said(hit) if hit is not None else None
+
+
+# "Confirmed with the votes of three Democrats", "without a single Republican vote".
+_WITH = re.compile(r"\b(?P<w>with|without)\s+(?:the\s+)?(?:(?:votes?|help|support|backing|yes votes)\s+(?:of|from)\s+)?(?=(?P<rest>.*))",
+                   re.I)
+
+
+_OPPOSED = re.compile(r"\s*(?:senators?\s+|members?\s+)?(?:(?:all|both|each)\s+)?(?:(?:who\s+)?(?:voting|voted|votes?)\s+(?:no|nay|against|to reject)|"
+                      r"oppos\w+|against|dissenting|voting\s+in\s+opposition|in\s+opposition|crossing|defect\w+|breaking)\b", re.I)
+_SIDE_UNKNOWN = re.compile(r"\s*(?:senators?\s+|members?\s+)?(?:abstain\w*|absent|not\s+voting|missing|present|recus\w+|crossing|defect\w+|breaking)\b",
+                           re.I)
+
+
+def _with_party(tail: str) -> Optional[Read]:
+    for w in _WITH.finditer(tail):
+        hit = _QUANT.match(tail, w.end())
+        r = _party_said(hit) if hit else None
+        if r is None and hit is None:
+            continue
+        if w.group("w").lower() == "without":
+            if hit.group("q").lower() not in ("any", "a single", "one"):
+                return None                             # "without three Democrats": who was missing, not who voted
+            r = r or Read(kind="party", party=_party(hit.group("party")))
+            r.quantity, r.number, r.op, r.exact = NONE, None, "eq", False
+        after = tail[hit.end():]
+        if r is None or _SIDE_UNKNOWN.match(after):
+            return None
+        r.direction = AGAINST if _OPPOSED.match(after) else FOR
+        return r
+    return None
+
+
+def _party_said(hit) -> Optional[Read]:
+    """The party and how many of it, from a match of _QUANT or _QUANT_AFTER."""
     q = hit.group("q").lower()
     chamber = hit.group("ch1") or hit.group("ch2") or ""
     role = (hit.groupdict().get("role") or "").lower()
@@ -325,6 +362,10 @@ def read(text: str, bill_span: Optional[Tuple[int, int]] = None) -> Optional[Rea
                 a, b = int(tally.group(1)), int(tally.group(2))
                 if a <= 101 and b <= 101 and a + b >= 3:
                     r.tally = (a, b)
+            side = _with_party(t[m.end():]) if r.confirmed else None
+            if side is not None:
+                r.party, r.quantity, r.number, r.op, r.exact, r.negated, r.direction = \
+                    side.party, side.quantity, side.number, side.op, side.exact, side.negated, side.direction
             return r
     return None
 
@@ -702,6 +743,10 @@ async def _check_confirm(r: Read) -> Optional[Verdict]:
                        f"{'one matching the post named' if r.role_words else 'most recent'}.")
     if r.kind == "member":
         return _judge_member(r, [v], f"the nomination of {subject}")
+    # "No Republicans voted to confirm Jackson" is about the party's votes, not whether she was confirmed.
+    sides = _judge_party(replace(r, chamber=UPPER), [v], f"the nomination of {subject}") if r.party else None
+    if r.kind == "party":
+        return sides
     yea = v["yea"] + (1 if v.get("tie_breaker", "").lower().startswith("yea") and v["yea"] == v["nay"] else 0)
     line = (f"The Senate {'confirmed' if confirmed else 'did not confirm'} {subject} on "
             f"{_show_day(v['date'])}, by a vote of {_tally(v)}.")
@@ -712,8 +757,11 @@ async def _check_confirm(r: Read) -> Optional[Verdict]:
     if good and r.year and v["date"] and int(v["date"][:4]) != r.year:
         good = False
     dp = _vote_fact(v, subject[:140], f"{'Confirmed' if confirmed else 'Not confirmed'}, {v['yea']}–{v['nay']}")
-    return verdict(SUPPORTED if good else CONTRADICTED, line, [dp], caveats=caveats,
-                   claimed=(f"{r.tally[0]}–{r.tally[1]}" if r.tally else ""))
+    read_ = f"{OUTCOME}+party+without" if sides is not None else OUTCOME
+    if good and sides is not None:
+        return replace(sides, headline=f"{line} {sides.headline}", rule=read_)
+    return replace(verdict(SUPPORTED if good else CONTRADICTED, line, [dp], caveats=caveats,
+                           claimed=(f"{r.tally[0]}–{r.tally[1]}" if r.tally else "")), rule=read_)
 
 
 # ------------------------------------------------------------------ laws a Congress enacted
@@ -1304,7 +1352,7 @@ async def check(text: str, parsed=None) -> Optional[Verdict]:
                       _senate_topic):
             got_ = await other(t)
             if got_ is not None:
-                return got_
+                return replace(got_, rule=OUTCOME)
     except SourceUnavailable as e:
         logger.warning("vote check skipped for %r: %s", text[:80], e)
     except Exception:  # noqa: BLE001 — never fail a request over this check

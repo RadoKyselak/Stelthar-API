@@ -21,6 +21,8 @@ TABLES = {
         {"year": "2018", "race": "All Races", "sex": "Female", "average_life_expectancy": "81.2", "mortality": "611.3"},
         {"year": "2018", "race": "All Races", "sex": "Male", "average_life_expectancy": "76.2", "mortality": "855.5"},
         {"year": "2018", "race": "White", "sex": "Both Sexes", "mortality": "725.4"},
+        {"year": "2017", "race": "All Races", "sex": "Both Sexes", "average_life_expectancy": "78.6"},
+        {"year": "2017", "race": "All Races", "sex": "Female", "average_life_expectancy": "81.1"},
     ],
     "ncvk-7amm": [
         {"state": "United States", "sex": "Total", "leb": "78.8", "quartile": "*"},
@@ -56,7 +58,7 @@ TABLES = {
     ],
 }
 # 9dzk-mvmi answers an aggregate: sum over the year's months.
-MONTHLY = {("2022", "diseases_of_heart"): ("704786", "12"), ("2023", "diseases_of_heart"): ("469163", "9")}
+MONTHLY = {("2021", "diseases_of_heart"): ("695547", "12"), ("2025", "diseases_of_heart"): ("469163", "9")}
 
 
 def _match(row, where):
@@ -93,13 +95,18 @@ async def test_life_expectancy_matches(soda):
     assert v.verdict == SUPPORTED and v.confidence == HIGH
     assert v.headline == ("CDC National Center for Health Statistics: U.S. life expectancy at birth "
                           "was 78.7 years in 2018.")
-    assert v.evidence[0].source_url == "https://data.cdc.gov/d/w9j2-ggv5"
+    # CDC's yearly report, where it gives the year; its historic table before that.
+    assert v.evidence[0].source_url == "https://www.cdc.gov/nchs/products/databriefs/db355.htm" and not soda
+    v = await _check("U.S. life expectancy was 78.6 years in 2017.")
+    assert v.verdict == SUPPORTED and v.evidence[0].source_url == "https://data.cdc.gov/d/w9j2-ggv5"
 
 
 async def test_life_expectancy_by_sex(soda):
     v = await _check("Life expectancy for American women was 81.4 years in 2019.")
     assert v.verdict == SUPPORTED and "for females was 81.4 years in 2019" in v.headline
-    assert soda[0][0] == "ncvk-7amm" and "sex='Female'" in soda[0][1]["$where"]
+    v = await _check("Life expectancy for American women was 81.1 years in 2017.")
+    assert v.verdict == SUPPORTED and "for females was 81.1 years in 2017" in v.headline
+    assert soda[-1][0] == "w9j2-ggv5" and "sex='Female'" in soda[-1][1]["$where"]
 
 
 async def test_life_expectancy_contradicted(soda):
@@ -113,17 +120,24 @@ async def test_state_life_expectancy(soda):
     assert v.evidence[0].geography.name == "Mississippi"
 
 
-async def test_years_not_on_data_cdc_gov_go_to_search(soda):
-    assert await _check("U.S. life expectancy was 77.5 years in 2022.") is None
-    assert await _check("U.S. life expectancy was 76.4 years in 2021.") is None  # no U.S. row for 2021
+async def test_years_only_in_the_yearly_report(soda):
+    for claim in ("U.S. life expectancy was 77.5 years in 2022.", "U.S. life expectancy was 76.4 years in 2021."):
+        assert (await _check(claim)).verdict == SUPPORTED
+    assert (await _check("U.S. life expectancy was 82 years in 2023.")).verdict == CONTRADICTED
+    assert await _check("U.S. life expectancy was 80 years in 2025.") is None      # not published yet
 
 
 async def test_overdoses_with_a_comparator(soda):
     v = await _check("More than 100,000 Americans died of drug overdoses in 2022.")
     assert v.verdict == SUPPORTED and v.confidence == MEDIUM
-    assert "(provisional counts): there were 109,413 drug overdose deaths in the 12 months ending December 2022" \
-        in v.headline
-    assert any("provisional" in c for c in v.caveats)
+    # CDC's final count, not the provisional 109,413 it published first.
+    assert "counted 107,941 drug overdose deaths in 2022" in v.headline
+    assert v.evidence[0].source_url.endswith("db491.htm")
+
+
+async def test_overdoses_quoting_the_provisional_count_are_not_called_wrong(soda):
+    v = await _check("There were 109,413 drug overdose deaths in 2022.")
+    assert v.verdict == SUPPORTED
 
 
 async def test_overdoses_final_figure_is_a_near_match(soda):
@@ -158,13 +172,17 @@ async def test_cause_of_death_final_and_provisional(soda):
     v = await _check("Suicide claimed 47,173 lives in 2017.")
     assert v.verdict == SUPPORTED and v.confidence == HIGH and "(final counts)" in v.headline
     v = await _check("Heart disease killed 700,000 Americans in 2022.")
-    assert v.verdict == SUPPORTED and v.confidence == MEDIUM and "704,786 deaths from heart disease" in v.headline
+    assert v.verdict == SUPPORTED and "702,880 deaths from heart disease" in v.headline
+    # A claim quoting the provisional count CDC published first is not wrong.
+    assert (await _check("Heart disease killed 704,786 Americans in 2022.")).verdict == SUPPORTED
+    v = await _check("Heart disease killed 690,000 Americans in 2021.")
+    assert v.verdict == SUPPORTED and v.confidence == MEDIUM and "695,547 deaths from heart disease" in v.headline
     v = await _check("Heart disease killed 900,000 Americans in 2017.")
     assert v.verdict == CONTRADICTED
 
 
 async def test_partial_year_of_causes(soda):
-    assert await _check("Heart disease killed 680,000 Americans in 2023.") is None  # 9 months published
+    assert await _check("Heart disease killed 680,000 Americans in 2025.") is None  # 9 months published
 
 
 @pytest.mark.parametrize("claim", [
@@ -187,7 +205,7 @@ async def test_outage_is_not_an_answer(monkeypatch, tmp_path):
     async def down(dataset, params):
         raise SourceUnavailable("CDC", "HTTP 503")
     monkeypatch.setattr(cdc, "_get", down)
-    assert await _check("U.S. life expectancy was 78.7 years in 2018.") is None
+    assert await _check("U.S. life expectancy was 78.6 years in 2017.") is None
 
 
 async def test_http_errors_raise_source_unavailable(monkeypatch):

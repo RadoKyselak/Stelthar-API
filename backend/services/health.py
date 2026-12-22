@@ -242,14 +242,17 @@ async def _life_expectancy(r: Read, text: str, parsed) -> Optional[Verdict]:
     shown = f"{value:.1f} years"
     who = {"Male": "males", "Female": "females"}.get(r.sex, "")
     label = "Life expectancy at birth" + (f", {who}" if who else "") + ("" if r.place == "United States" else f", {r.place}")
-    dataset = ("NCHS, death rates and life expectancy at birth" if d["dataset"] == cdc.LE_HISTORIC
+    n = d.get("brief")
+    dataset = (f"final data (NCHS Data Brief No. {n})" if n else
+               "NCHS, death rates and life expectancy at birth" if d["dataset"] == cdc.LE_HISTORIC
                else f"NCHS, U.S. state life expectancy by sex, {r.year}")
-    dp = fact("CDC", label, shown, cdc.page(d["dataset"]), year=r.year, magnitude=value,
-              basis=f"National Vital Statistics System, {dataset}", series_id=d["dataset"],
+    dp = fact("CDC", label, shown, cdc.brief(n) if n else cdc.page(d["dataset"]), year=r.year, magnitude=value,
+              basis=f"National Vital Statistics System, {dataset}", series_id=f"NCHS Data Brief {n}" if n else d["dataset"],
               rows=[ex_row(f"{label}, {r.year}", shown, cited=True)], units="years")
     v = figure_check(parsed, r.figure, _with_place(dp, r), text, UNKNOWN)
     if v is None:
         return None
+    v = replace(v, rule="health+group") if r.sex != "Total" else v
     place = "U.S." if r.place == "United States" else f"{r.place}'s"
     sub = f" for {who}" if who else ""
     head = f"CDC National Center for Health Statistics: {place} life expectancy at birth{sub} was {shown} in {r.year}"
@@ -257,10 +260,32 @@ async def _life_expectancy(r: Read, text: str, parsed) -> Optional[Verdict]:
     return replace(v, headline=head)
 
 
+def _overdose_final(r: Read, text: str, parsed, provisional: dict) -> Optional[Verdict]:
+    """The nation's final count, once CDC has published it. A claim quoting
+    the earlier provisional count is not called wrong."""
+    n, brief = cdc.FINAL_OVERDOSES[r.year]
+    early = provisional.get("predicted") or provisional.get("reported") or n
+    shown = f"{n:,}"
+    dp = fact("CDC", "Drug overdose deaths", shown, cdc.brief(brief), year=r.year, magnitude=float(n), family=PERSONS,
+              basis=f"National Vital Statistics System, final data (NCHS Data Brief No. {brief})",
+              series_id=f"NCHS Data Brief {brief}", units="deaths",
+              rows=[ex_row(f"Drug overdose deaths, {r.year} (final)", shown, cited=True),
+                    ex_row("Earlier provisional count", f"{int(early):,}")])
+    dp.extra["margin_of_error"] = abs(float(early) - n) + 0.005 * n
+    dp.extra["caveat"] = f"CDC's earlier provisional count for {r.year} was {int(early):,}; a figure that close counts as a match."
+    v = figure_check(parsed, r.figure, dp, text, PERSONS)
+    if v is None:
+        return None
+    head = f"CDC's National Center for Health Statistics counted {shown} drug overdose deaths in {r.year}"
+    return replace(v, headline=head + ("." if v.verdict == "Supported" else f"; the claim says {r.figure}."))
+
+
 async def _overdose(r: Read, text: str, parsed) -> Optional[Verdict]:
     d = await cdc.overdose_deaths(r.year, r.indicator, r.state)
     if not d:
         return None
+    if r.state == "US" and r.indicator == cdc.ALL_DRUGS and r.year in cdc.FINAL_OVERDOSES:
+        return _overdose_final(r, text, parsed, d)
     reported, predicted = d.get("reported"), d.get("predicted")
     value = float(reported if reported is not None else predicted)
     shown = f"{int(value):,}"
@@ -300,10 +325,14 @@ async def _cause(r: Read, text: str, parsed) -> Optional[Verdict]:
     label = "Deaths, all causes" if r.cause == "all" else f"Deaths from {r.what}"
     basis = ("National Vital Statistics System, leading causes of death (final)" if final else
              "National Vital Statistics System, monthly provisional counts of deaths by select causes")
-    dp = fact("CDC", label, shown, cdc.page(d["dataset"]), year=r.year, magnitude=value, family=PERSONS,
-              basis=basis, series_id=f"{d['dataset']}/{r.cause}",
+    n = d.get("brief")
+    dp = fact("CDC", label, shown, cdc.brief(n) if n else cdc.page(d["dataset"]), year=r.year, magnitude=value,
+              family=PERSONS, basis=basis, series_id=f"NCHS Data Brief {n}" if n else f"{d['dataset']}/{r.cause}",
               rows=[ex_row(f"{label}, United States, {r.year}", shown, cited=True)], units="deaths",
               note="" if final else "The sum of 12 monthly provisional counts, by place of death.")
+    if n:                               # a claim may quote the provisional count that came first
+        dp.extra["margin_of_error"] = 0.015 * value
+        dp.extra["caveat"] = "CDC's earlier provisional counts differ slightly, so a figure within 1.5% counts as a match."
     if not final:
         dp.extra["margin_of_error"] = 0.015 * value
         dp.extra["caveat"] = ("Provisional counts summed over the year; NCHS's final count differs slightly, "
@@ -337,6 +366,9 @@ async def _covid(r: Read, text: str, parsed) -> Optional[Verdict]:
         return _with_place(dp, r)
 
     involving, underlying = d["involving"], d.get("underlying")
+    if r.state == "US" and r.year in cdc.FINAL_CAUSES:      # the final count, where CDC has published one
+        final = await cdc.causes_of(r.year)
+        underlying = (final[0].get("covid") if final else None) or underlying
     rows = [ex_row(f"Deaths with COVID-19 on the death certificate, {r.year}", f"{int(involving):,}", cited=True)]
     if underlying:
         rows.append(ex_row(f"Deaths with COVID-19 as the underlying cause, {r.year}", f"{int(underlying):,}"))

@@ -19,6 +19,7 @@ answers it, or returns None and the normal pipeline runs.
 """
 import calendar
 import csv
+import inspect
 import io
 import re
 from dataclasses import dataclass, replace
@@ -1148,6 +1149,46 @@ def took_office(text: str) -> Tuple[str, str]:
     return out, note
 
 
+# (year, month) each presidency began and ended.
+_PRESIDENCIES = {
+    "truman": (((1945, 4), (1953, 1)),), "eisenhower": (((1953, 1), (1961, 1)),), "kennedy": (((1961, 1), (1963, 11)),),
+    "johnson": (((1963, 11), (1969, 1)),), "nixon": (((1969, 1), (1974, 8)),), "ford": (((1974, 8), (1977, 1)),),
+    "carter": (((1977, 1), (1981, 1)),), "reagan": (((1981, 1), (1989, 1)),), "clinton": (((1993, 1), (2001, 1)),),
+    "obama": (((2009, 1), (2017, 1)),), "biden": (((2021, 1), (2025, 1)),),
+    "trump": (((2017, 1), (2021, 1)), ((2025, 1), None))}
+_THAT_DAY = re.compile(
+    r"\b(?:(?:in|on|during|for|as of|at)\s+)?(?:the\s+(?P<unit>month|day|moment|time|year)\s+(?:that\s+|when\s+)?|(?:right\s+|back\s+)?when\s+)"
+    r"(?:president\s+)?(?:(?:barack|donald|joe|joseph|bill|ronald|jimmy|gerald|richard|lyndon|john|jack|harry|dwight)\s+(?:[a-z]\.?\s+)?)?"
+    r"(?P<who>" + "|".join(_PRESIDENCIES) + r")\s+(?:was\s+)?(?:first\s+)?"
+    r"(?:(?P<end>left(?:\s+(?:office|the white house))?|stepped down|resigned)|sworn in|inaugurated|took\s+(?:over|office|the oath(?:\s+of office)?)|"
+    r"entered\s+office|came\s+(?:into\s+office|in|to power)|became\s+president|started)\b"
+    r"(?:\s+(?:for\s+)?(?:the\s+|his\s+|a\s+)?(?P<nth>first|second)\s+(?:time|term))?", re.I)
+
+
+def that_day(text: str) -> str:
+    """"The jobless rate the month Obama was sworn in", with the month written
+    in. Unchanged when it can't be told which: Trump was sworn in twice."""
+    m = _THAT_DAY.search(text or "")
+    if not m:
+        return text
+    terms, nth = _PRESIDENCIES[m.group("who").lower()], (m.group("nth") or "").lower()
+    if len(terms) > 1 and not nth:
+        return text
+    if (m.group("end") or "").lower() in ("resigned", "stepped down") and m.group("who").lower() != "nixon":
+        return text                     # another Johnson
+    if nth == "second" and len(terms) == 1:
+        if m.group("end") or terms[0][1][0] - terms[0][0][0] != 8:
+            return text
+        when = (terms[0][0][0] + 4, 1)
+    else:
+        term = terms[1] if nth == "second" else terms[0]
+        when = term[1] if m.group("end") else term[0]
+    if when is None:
+        return text
+    said = f"in {when[0]}" if (m.group("unit") or "").lower() == "year" else f"in {_MONTHS[when[1] - 1]} {when[0]}"
+    return " ".join((text[:m.start()] + f" {said} " + text[m.end():]).split())
+
+
 async def _national_income(parsed) -> Optional[Verdict]:
     """U.S. median household income for a year, against the CPS figure Census
     headlines. Only a match is returned; otherwise the ACS check runs."""
@@ -1201,24 +1242,20 @@ async def check(text: str, parsed) -> Optional[Verdict]:
     """A computed answer for the claim, or None to run the normal pipeline."""
     try:
         from services import whole_record
-        v = await whole_record.check(text, parsed)
-        if v is not None:
-            return v
-        for step in (_item_change, _jobs_in_term, _direction, _change_since):
-            v = await step(text)
-            if v is not None:
-                return v
+        steps = [("whole_record", lambda: whole_record.check(text, parsed))]
+        steps += [(step.__name__.strip("_"), lambda step=step: step(text))
+                  for step in (_item_change, _jobs_in_term, _direction, _change_since)]
         if _RECORD_RE.search(text) and parsed.claimed_value is None:
-            v = await _record(text)
+            steps.append(("record", lambda: _record(text)))
+        steps += [("census_count", lambda: _census_count(text, parsed)),
+                  ("national_income", lambda: _national_income(parsed)),
+                  ("public_debt", lambda: _debt_held_by_public(text, parsed))]
+        for name, step in steps:
+            v = step()
+            v = await v if inspect.isawaitable(v) else v
             if v is not None:
-                return v
-        v = _census_count(text, parsed)
-        if v is not None:
-            return v
-        v = await _national_income(parsed)
-        if v is not None:
-            return v
-        return await _debt_held_by_public(text, parsed)
+                return replace(v, rule=name)
+        return None
     except Exception:  # noqa: BLE001 — never block the normal pipeline
         logger.exception("Computed check failed for %r", text[:120])
         return None

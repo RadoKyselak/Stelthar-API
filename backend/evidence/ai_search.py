@@ -38,6 +38,9 @@ _FIRM = ("SUPPORTED", "CONTRADICTED", "NOT_EMPIRICAL")
 FRESH: contextvars.ContextVar = contextvars.ContextVar("ai_search_fresh", default=False)
 _MAX_WORDS = 60
 _DIGIT_RE = re.compile(r"\d")
+# A figure in words: "one in five workers", "half of adults", "doubled".
+_SHARE_RE = re.compile(r"\b(?:one|two|three|four|nine)\s+(?:in|out of)\s+(?:every\s+)?\w+\b|\b(?:half|a third|two[- ]thirds|"
+                       r"a quarter|three[- ]quarters)\s+of\b|\b(?:doubled|tripled|halved)\b", re.I)
 _WORD_RE = re.compile(r"[A-Za-z]{2,}")
 # Judgement words in a claim with no number: an opinion, declined before any
 # spend. A claim with a figure is checked whatever adjectives surround it.
@@ -101,7 +104,7 @@ def gate(claim: str, names_a_metric: bool, question: bool = False) -> Optional[s
     # A claim with no number ("Vaccines cause autism", "The CHIPS Act was signed
     # in August") is still checkable against the record. It needs a few words to
     # be a statement at all; an opinion comes back as not checkable without a search.
-    if not _DIGIT_RE.search(text) and not names_a_metric:
+    if not _DIGIT_RE.search(text) and not _SHARE_RE.search(text) and not names_a_metric:
         if len(_WORD_RE.findall(text)) < 3:
             return "That is too short to be a claim that can be checked."
         if _OPINION_RE.search(text) or _BARE_VERDICT_RE.search(text):

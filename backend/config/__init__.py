@@ -153,6 +153,10 @@ AI_FINDER = (os.getenv("AI_FINDER") or "on").strip().lower() not in ("0", "off",
 # The interpreter (services/interpret.py): one small call that reads a claim
 # the rules could not into a structured query. Same caps as the finder.
 AI_INTERPRETER = (os.getenv("AI_INTERPRETER") or "on").strip().lower() not in ("0", "off", "false", "no")
+# The reader (services/reader.py): the same one call, but the claim comes back as
+# parts in a claim language that exact computation judges (comparisons, records,
+# rankings, roll calls). "off" goes back to the interpreter's single query.
+AI_READER = (os.getenv("AI_READER") or "on").strip().lower() not in ("0", "off", "false", "no")
 AI_FINDER_MAX_TURNS = _env_int("AI_FINDER_MAX_TURNS", 5, 2, 6)
 AI_FINDER_MAX_CALLS_PER_DAY = _env_int("AI_FINDER_MAX_CALLS_PER_DAY", 500, 0, 10000)
 AI_FINDER_MAX_CALLS_PER_CLIENT_PER_DAY = _env_int("AI_FINDER_MAX_CALLS_PER_CLIENT_PER_DAY", 40, 0, 1000)
