@@ -23,7 +23,7 @@
    12
   ]
  },
- "seconds": 2.6,
+ "seconds": 4.2,
  "charts": 57,
  "rows": [
   {
@@ -229,7 +229,7 @@
    "is": "Contradicted",
    "route": "check",
    "label": "Contradicted",
-   "text": "No. Claim says $36 trillion. Treasury reports $40.91 trillion as of November 30, 2026.",
+   "text": "No. Claim says $36 trillion. Treasury reports $40.86 trillion as of December 18, 2026.",
    "choices": 0,
    "chart": "ruler",
    "ok": true
@@ -240,7 +240,7 @@
    "is": "Supported",
    "route": "check",
    "label": "Supported",
-   "text": "Yes. Claim says more than $30 trillion. Treasury reports $40.91 trillion as of November 30, 2026.",
+   "text": "Yes. Claim says more than $30 trillion. Treasury reports $40.86 trillion as of December 18, 2026.",
    "choices": 0,
    "chart": "ruler",
    "ok": true
@@ -251,7 +251,7 @@
    "is": "Supported",
    "route": "check",
    "label": "Supported",
-   "text": "Yes. Claim says more than $35 trillion. Treasury reports $40.91 trillion as of November 30, 2026.",
+   "text": "Yes. Claim says more than $35 trillion. Treasury reports $40.86 trillion as of December 18, 2026.",
    "choices": 0,
    "chart": "ruler",
    "ok": true
@@ -415,7 +415,7 @@
    "want": "answered",
    "route": "check",
    "label": "Contradicted",
-   "text": "No. CPI-U inflation rate was 3.7% in September 2026: up from 3.0% a year earlier and up from 3.5% three months earlier.",
+   "text": "No. CPI-U inflation rate was 3.7% in November 2026: up from 2.7% a year earlier and up from 3.4% three months earlier.",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -425,7 +425,7 @@
    "want": "answered",
    "route": "check",
    "label": "Supported",
-   "text": "Yes. CPI-U inflation rate was 3.7% in September 2026: up from 3.0% a year earlier and up from 3.5% three months earlier.",
+   "text": "Yes. CPI-U inflation rate was 3.7% in November 2026: up from 2.7% a year earlier and up from 3.4% three months earlier.",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -435,7 +435,7 @@
    "want": "answered",
    "route": "check",
    "label": "Contradicted",
-   "text": "No. Unemployment rate was 4.1% in October 2026: down from 4.4% a year earlier and unchanged from 4.1% three months earlier.",
+   "text": "No. Unemployment rate was 4.0% in November 2026: down from 4.5% a year earlier and down from 4.1% three months earlier.",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -445,7 +445,7 @@
    "want": "answered",
    "route": "check",
    "label": "Supported",
-   "text": "Yes. Rent rose 2.8% over the 12 months to September 2026 (3.4% a year earlier).",
+   "text": "Yes. Rent rose 3.0% over the 12 months to November 2026 (3.0% a year earlier).",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -455,7 +455,7 @@
    "want": "answered",
    "route": "check",
    "label": "Contradicted",
-   "text": "No. Grocery prices rose 1.8% over the 12 months to September 2026 (2.7% a year earlier).",
+   "text": "No. Grocery prices rose 3.1% over the 12 months to November 2026 (1.9% a year earlier).",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -464,8 +464,8 @@
    "q": "are gas prices going up",
    "want": "answered",
    "route": "check",
-   "label": "Supported",
-   "text": "Yes. Average price of regular unleaded gasoline (per gallon) was $4.45 in October 2026: up from $3.24 a year earlier and up from $4.09 three months earlier.",
+   "label": "Official figure",
+   "text": "Average price of regular unleaded gasoline (per gallon) was $3.95 in November 2026: up from $3.23 a year earlier and down from $4.20 three months earlier. Over the past 10 years it has ranged from $1.88 (April 2020) to $5.06 (June 2022).",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -475,7 +475,7 @@
    "want": "answered",
    "route": "check",
    "label": "Official figure",
-   "text": "Average price of a dozen grade A large eggs was $2.32 in October 2026: down from $3.49 a year earlier and up from $2.19 three months earlier. Over the past 10 years it has ranged from $1.20 (June 2019) to $6.23 (March 2025).",
+   "text": "Average price of a dozen grade A large eggs was $2.30 in November 2026: down from $2.86 a year earlier and up from $2.27 three months earlier. Over the past 10 years it has ranged from $1.20 (June 2019) to $6.23 (March 2025).",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -485,7 +485,7 @@
    "want": "answered",
    "route": "check",
    "label": "Contradicted",
-   "text": "No. Average hourly earnings rose 3.5% from September 2025 to October 2026; consumer prices (CPI-U) rose 3.9%. Wages fell behind prices by 0.4 percentage points.",
+   "text": "No. Average hourly earnings rose 3.0% from November 2025 to November 2026; consumer prices (CPI-U) rose 3.7%. Wages fell behind prices by 0.7 percentage points.",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -495,7 +495,7 @@
    "want": "answered",
    "route": "check",
    "label": "Contradicted",
-   "text": "Average hourly earnings rose 27.0% since January 2021; consumer prices (CPI-U) rose 29.0%. Wages fell behind prices by 2.1 percentage points.",
+   "text": "Average hourly earnings rose 27.3% since January 2021; consumer prices (CPI-U) rose 28.5%. Wages fell behind prices by 1.2 percentage points.",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -505,7 +505,7 @@
    "want": "answered",
    "route": "check",
    "label": "Contradicted",
-   "text": "No. Claim says up 50% over the past year. BLS's average price of a dozen grade A large eggs went from $3.49 in September 2025 to $2.32 in October 2026: down 33.5%.",
+   "text": "No. Claim says up 50% over the past year. BLS's average price of a dozen grade A large eggs went from $2.86 in November 2025 to $2.30 in November 2026: down 19.5%.",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -516,7 +516,7 @@
    "has": "a year earlier",
    "route": "check",
    "label": "Official figure",
-   "text": "Unemployment rate was 4.1% in October 2026: down from 4.4% a year earlier and unchanged from 4.1% three months earlier. Over the past 10 years it has ranged from 3.4% (April 2023) to 14.8% (April 2020).",
+   "text": "Unemployment rate was 4.0% in November 2026: down from 4.5% a year earlier and down from 4.1% three months earlier. Over the past 10 years it has ranged from 3.4% (April 2023) to 14.8% (April 2020).",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -527,7 +527,7 @@
    "has": "a year earlier",
    "route": "check",
    "label": "Official figure",
-   "text": "Average price of a dozen grade A large eggs was $2.32 in October 2026: down from $3.49 a year earlier and up from $2.19 three months earlier. Over the past 10 years it has ranged from $1.20 (June 2019) to $6.23 (March 2025).",
+   "text": "Average price of a dozen grade A large eggs was $2.30 in November 2026: down from $2.86 a year earlier and up from $2.27 three months earlier. Over the past 10 years it has ranged from $1.20 (June 2019) to $6.23 (March 2025).",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -538,7 +538,7 @@
    "has": "a year earlier",
    "route": "check",
    "label": "Official figure",
-   "text": "CPI-U inflation rate was 3.7% in September 2026: up from 3.0% a year earlier and up from 3.5% three months earlier. Over the past 10 years it has ranged from 0.1% (May 2020) to 9.1% (June 2022).",
+   "text": "CPI-U inflation rate was 3.7% in November 2026: up from 2.7% a year earlier and up from 3.4% three months earlier. Over the past 10 years it has ranged from 0.1% (May 2020) to 9.1% (June 2022).",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -549,7 +549,7 @@
    "has": "a year earlier",
    "route": "check",
    "label": "Official figure",
-   "text": "30-year fixed-rate mortgage average was 7.2% in November 2026: up from 6.2% a year earlier and up from 6.7% three months earlier. Over the past 10 years it has ranged from 2.7% (December 2020) to 7.8% (October 2023).",
+   "text": "30-year fixed-rate mortgage average was 7.2% in December 2026: up from 6.2% a year earlier and up from 7.0% three months earlier. Over the past 10 years it has ranged from 2.7% (December 2020) to 7.8% (October 2023).",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -560,7 +560,7 @@
    "has": "unemployment",
    "route": "check",
    "label": "Official figure",
-   "text": "Real GDP grew 4.3% (Q3 2026); the unemployment rate was 4.1% (October 2026); consumer prices rose 3.7% over the year (September 2026).",
+   "text": "Real GDP grew 4.3% (Q3 2026); the unemployment rate was 4.0% (November 2026); consumer prices rose 3.7% over the year (November 2026).",
    "choices": 0,
    "chart": "snapshot",
    "ok": true
@@ -571,7 +571,7 @@
    "has": "unemployment",
    "route": "find",
    "label": "Official figure",
-   "text": "Real GDP grew 4.3% (Q3 2026); the unemployment rate was 4.1% (October 2026); consumer prices rose 3.7% over the year (September 2026).",
+   "text": "Real GDP grew 4.3% (Q3 2026); the unemployment rate was 4.0% (November 2026); consumer prices rose 3.7% over the year (November 2026).",
    "choices": 0,
    "chart": "snapshot",
    "ok": true
@@ -582,7 +582,7 @@
    "has": "nemployment rate",
    "route": "find",
    "label": "Official figure",
-   "text": "Unemployment rate: 4.1% \u2014 October 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series. An annual average computed from its months can differ from BLS's by 0.1.",
+   "text": "Unemployment rate: 4.0% \u2014 November 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -593,7 +593,7 @@
    "has": "Ohio",
    "route": "find",
    "label": "Official figure",
-   "text": "Unemployment rate in Ohio: 3.4% \u2014 October 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series. An annual average computed from its months can differ from BLS's by 0.1.",
+   "text": "Unemployment rate in Ohio: 3.4% \u2014 November 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -615,7 +615,7 @@
    "has": "debt",
    "route": "find",
    "label": "Official figure",
-   "text": "Total public debt outstanding: $40.91 trillion \u2014 as of 2026-11-30 (daily figure, as of 2026-11-30) ",
+   "text": "Total public debt outstanding: $40.86 trillion \u2014 as of 2026-12-18 (daily figure, as of 2026-12-18) ",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -626,7 +626,7 @@
    "has": "debt",
    "route": "find",
    "label": "Official figure",
-   "text": "Total public debt outstanding: $40.91 trillion \u2014 as of 2026-11-30 (daily figure, as of 2026-11-30) ",
+   "text": "Total public debt outstanding: $40.86 trillion \u2014 as of 2026-12-18 (daily figure, as of 2026-12-18) ",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -637,7 +637,7 @@
    "has": "debt",
    "route": "find",
    "label": "Official figure",
-   "text": "Total public debt outstanding: $40.91 trillion \u2014 as of 2026-11-30 (daily figure, as of 2026-11-30) ",
+   "text": "Total public debt outstanding: $40.86 trillion \u2014 as of 2026-12-18 (daily figure, as of 2026-12-18) ",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -659,7 +659,7 @@
    "has": "mortgage",
    "route": "find",
    "label": "Official figure",
-   "text": "30-year fixed-rate mortgage average: 7.21% \u2014 as of 2026-11-25 (latest observation) ",
+   "text": "30-year fixed-rate mortgage average: 7.15% \u2014 as of 2026-12-17 (latest observation) ",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -670,7 +670,7 @@
    "has": "eggs",
    "route": "find",
    "label": "Official figure",
-   "text": "Average price of a dozen grade A large eggs: $2.320 \u2014 October 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series. An annual average computed from its months can differ from BLS's by 0.1.",
+   "text": "Average price of a dozen grade A large eggs: $2.301 \u2014 November 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -681,7 +681,7 @@
    "has": "gasoline",
    "route": "find",
    "label": "Official figure",
-   "text": "Average price of regular unleaded gasoline (per gallon): $4.454 \u2014 October 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series. An annual average computed from its months can differ from BLS's by 0.1.",
+   "text": "Average price of regular unleaded gasoline (per gallon): $3.948 \u2014 November 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -692,7 +692,7 @@
    "has": "gasoline",
    "route": "find",
    "label": "Official figure",
-   "text": "Average price of regular unleaded gasoline (per gallon): $4.454 \u2014 October 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series. An annual average computed from its months can differ from BLS's by 0.1.",
+   "text": "Average price of regular unleaded gasoline (per gallon): $3.948 \u2014 November 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -714,7 +714,7 @@
    "has": "nemployment",
    "route": "find",
    "label": "Official figure",
-   "text": "Unemployment rate in Texas: 4.4% \u2014 October 2026 (latest monthly observation) Showing \u201cunemployment\u201d for \u201cunemploymnt\u201d.",
+   "text": "Unemployment rate in Texas: 4.3% \u2014 November 2026 (latest monthly observation) Showing \u201cunemployment\u201d for \u201cunemploymnt\u201d.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -725,7 +725,7 @@
    "has": "mortgage",
    "route": "find",
    "label": "Official figure",
-   "text": "30-year fixed-rate mortgage average: 7.21% \u2014 as of 2026-11-25 (latest observation) Showing \u201cmortgage\u201d for \u201cmorgage\u201d.",
+   "text": "30-year fixed-rate mortgage average: 7.15% \u2014 as of 2026-12-17 (latest observation) Showing \u201cmortgage\u201d for \u201cmorgage\u201d.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -736,7 +736,7 @@
    "has": "9.1%",
    "route": "find",
    "label": "Official figure",
-   "text": "CPI-U inflation rate: 9.1% \u2014 June 2022 (12-month change from June 2021, not seasonally adjusted) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series. An annual average computed from its months can differ from BLS's by 0.1.",
+   "text": "CPI-U inflation rate: 9.1% \u2014 June 2022 (12-month change from June 2021, not seasonally adjusted) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -747,7 +747,7 @@
    "has": "3.6%",
    "route": "find",
    "label": "Official figure",
-   "text": "Unemployment rate: 3.6% \u2014 June 2022 (June monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series. An annual average computed from its months can differ from BLS's by 0.1.",
+   "text": "Unemployment rate: 3.6% \u2014 June 2022 (June monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -791,7 +791,7 @@
    "has": "nemployment",
    "route": "find",
    "label": "Official figure",
-   "text": "Unemployment rate in Michigan: 5.0% \u2014 October 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series. An annual average computed from its months can differ from BLS's by 0.1.",
+   "text": "Unemployment rate in Michigan: 4.9% \u2014 November 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -911,8 +911,8 @@
    "want": "choices",
    "route": "check",
    "label": "Which one?",
-   "text": "The Senate held 2 recorded votes on December 1, 2026: Confirming Robert E. Long, Jr., of Florida, to be U.S. District Judge for the Middle Distr (confirmed, 52\u201346); Confirming Daniel Lewis Ballou, of Kentucky, to be District Judge for the Eastern District (confirmed, 53\u201346).",
-   "choices": 2,
+   "text": "The Senate's list shows no recorded vote on December 22, 2026 so far. Its most recent were on December 20, 2026. The Senate held 10 recorded votes on December 20, 2026: On Cloture on the Motion to Proceed S. 4784 (rejected, 56\u201342); On the Motion S. 1353 (agreed to, 73\u201325); Confirming Gregory Todd Butler, of Mississippi, to be U.S. Circuit Judge for the Fifth Cir (confirmed, 51\u201347); Confirming Nathaniel Morris, of Kentucky, to be Ambassador of the United States of America (rejected, 44\u201354); Confirming Peter A. Feldman, of the District of Columbia, to be a Commissioner of the Cons (confirmed, 51\u201347); Confirming Gary Lawkowski, of Virginia, to be General Counsel of the Office of the Directo (confirmed, 51\u201347); Confirming Christopher Mufarrige, of Texas, to be a Federal Trade Commissioner (rejected, 47\u201351); On the Motion S. 4668 (agreed to, 71\u201327).",
+   "choices": 8,
    "chart": null,
    "ok": true
   },
@@ -921,8 +921,8 @@
    "want": "choices",
    "route": "check",
    "label": "Which one?",
-   "text": "The Senate held 2 recorded votes on December 1, 2026: Confirming Robert E. Long, Jr., of Florida, to be U.S. District Judge for the Middle Distr (confirmed, 52\u201346); Confirming Daniel Lewis Ballou, of Kentucky, to be District Judge for the Eastern District (confirmed, 53\u201346).",
-   "choices": 2,
+   "text": "The Senate held 10 recorded votes on December 20, 2026: On Cloture on the Motion to Proceed S. 4784 (rejected, 56\u201342); On the Motion S. 1353 (agreed to, 73\u201325); Confirming Gregory Todd Butler, of Mississippi, to be U.S. Circuit Judge for the Fifth Cir (confirmed, 51\u201347); Confirming Nathaniel Morris, of Kentucky, to be Ambassador of the United States of America (rejected, 44\u201354); Confirming Peter A. Feldman, of the District of Columbia, to be a Commissioner of the Cons (confirmed, 51\u201347); Confirming Gary Lawkowski, of Virginia, to be General Counsel of the Office of the Directo (confirmed, 51\u201347); Confirming Christopher Mufarrige, of Texas, to be a Federal Trade Commissioner (rejected, 47\u201351); On the Motion S. 4668 (agreed to, 71\u201327).",
+   "choices": 8,
    "chart": null,
    "ok": true
   },
@@ -931,8 +931,8 @@
    "want": "choices",
    "route": "find",
    "label": "Which one?",
-   "text": "The Senate held 2 recorded votes on December 1, 2026: Confirming Robert E. Long, Jr., of Florida, to be U.S. District Judge for the Middle Distr (confirmed, 52\u201346); Confirming Daniel Lewis Ballou, of Kentucky, to be District Judge for the Eastern District (confirmed, 53\u201346).",
-   "choices": 2,
+   "text": "The Senate's list shows no recorded vote on December 22, 2026 so far. Its most recent were on December 20, 2026. The Senate held 10 recorded votes on December 20, 2026: On Cloture on the Motion to Proceed S. 4784 (rejected, 56\u201342); On the Motion S. 1353 (agreed to, 73\u201325); Confirming Gregory Todd Butler, of Mississippi, to be U.S. Circuit Judge for the Fifth Cir (confirmed, 51\u201347); Confirming Nathaniel Morris, of Kentucky, to be Ambassador of the United States of America (rejected, 44\u201354); Confirming Peter A. Feldman, of the District of Columbia, to be a Commissioner of the Cons (confirmed, 51\u201347); Confirming Gary Lawkowski, of Virginia, to be General Counsel of the Office of the Directo (confirmed, 51\u201347); Confirming Christopher Mufarrige, of Texas, to be a Federal Trade Commissioner (rejected, 47\u201351); On the Motion S. 4668 (agreed to, 71\u201327).",
+   "choices": 8,
    "chart": null,
    "ok": true
   },
@@ -941,8 +941,8 @@
    "want": "choices",
    "route": "check",
    "label": "Which one?",
-   "text": "The Senate held 1 recorded vote on November 30, 2026: Confirming Kyle Frederick Reardon, of Alaska, to be U.S. District Judge for the District o (confirmed, 59\u201336).",
-   "choices": 1,
+   "text": "The Senate's list shows no recorded vote on December 21, 2026 so far. Its most recent were on December 20, 2026. The Senate held 10 recorded votes on December 20, 2026: On Cloture on the Motion to Proceed S. 4784 (rejected, 56\u201342); On the Motion S. 1353 (agreed to, 73\u201325); Confirming Gregory Todd Butler, of Mississippi, to be U.S. Circuit Judge for the Fifth Cir (confirmed, 51\u201347); Confirming Nathaniel Morris, of Kentucky, to be Ambassador of the United States of America (rejected, 44\u201354); Confirming Peter A. Feldman, of the District of Columbia, to be a Commissioner of the Cons (confirmed, 51\u201347); Confirming Gary Lawkowski, of Virginia, to be General Counsel of the Office of the Directo (confirmed, 51\u201347); Confirming Christopher Mufarrige, of Texas, to be a Federal Trade Commissioner (rejected, 47\u201351); On the Motion S. 4668 (agreed to, 71\u201327).",
+   "choices": 8,
    "chart": null,
    "ok": true
   },
@@ -952,7 +952,7 @@
    "has": "gasoline",
    "route": "check",
    "label": "Official figure",
-   "text": "Average price of regular unleaded gasoline (per gallon) was $4.45 in October 2026: up from $3.24 a year earlier and up from $4.09 three months earlier. Over the past 10 years it has ranged from $1.88 (April 2020) to $5.06 (June 2022).",
+   "text": "Average price of regular unleaded gasoline (per gallon) was $3.95 in November 2026: up from $3.23 a year earlier and down from $4.20 three months earlier. Over the past 10 years it has ranged from $1.88 (April 2020) to $5.06 (June 2022).",
    "choices": 0,
    "chart": "trend",
    "ok": true
