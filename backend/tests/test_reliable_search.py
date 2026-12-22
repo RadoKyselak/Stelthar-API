@@ -342,3 +342,14 @@ def test_a_change_to_the_rules_starts_a_fresh_cache(monkeypatch):
 def test_a_bare_value_judgement_is_not_searched(claim, searched):
     from evidence.ai_search import gate
     assert (gate(claim, False) is None) == searched, claim
+
+
+async def test_an_answer_that_could_not_confirm_its_figure_has_no_verdict(monkeypatch):
+    mint = ("https://www.usmint.gov/news/penny-faqs", "Penny FAQs")
+    fake(monkeypatch, response(answer(
+        "MISLEADING", "3.02 cents", "FY2025", "U.S. Mint", mint[0],
+        "The FY2025 figure is 3.02 cents, which I could not confirm on an official page."), [mint]))
+    v = await run("It costs nearly 4 cents to make a single cent, and taxpayers foot the bill.")
+    assert (v.verdict, v.confidence, v.official_value) == (verify_v2.NO_VERDICT, "Low", None)
+    assert "3.02" not in v.headline and "I could" not in v.headline
+    assert v.citations
