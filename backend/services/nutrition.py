@@ -50,7 +50,7 @@ _NUTRIENTS = [
 _UNITS = {"g": 1.0, "gram": 1.0, "grams": 1.0, "mg": 1e-3, "milligram": 1e-3, "milligrams": 1e-3,
           "mcg": 1e-6, "µg": 1e-6, "ug": 1e-6, "microgram": 1e-6, "micrograms": 1e-6}
 _AMOUNT = re.compile(
-    r"(?P<cmp>more than|over|at least|nearly|almost|about|around|roughly|approximately|only|just|under|"
+    r"(?P<cmp>more than|over|at least|nearly|almost|close to|about|around|roughly|approximately|only|just|under|"
     r"less than|fewer than|~)?\s*(?P<n>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*"
     r"(?P<u>kcals?|calories|cals?|g|grams?|mg|milligrams?|mcg|µg|ug|micrograms?)\b"
     r"(?:\s+of)?(?:\s+(?P<nut>[a-z][a-z0-9 -]{1,30}?))?(?=[\s,.;!?]|$)", re.I)
@@ -61,7 +61,7 @@ _COUNT = {"a": 1, "an": 1, "one": 1, "1": 1, "each": 1, "per": 1, "every": 1, "t
           "half": 0.5, "half a": 0.5, "½": 0.5}
 _SIZES = ("extra large", "extra small", "small", "medium", "large", "jumbo")
 _FILLER = re.compile(r"\b(has|have|had|contains?|contained|packs?|provides?|gives?|delivers?|there (?:are|is)|"
-                     r"in|with|of|about|around|roughly|approximately|only|just|nearly|almost|over|under|more than|"
+                     r"in|with|of|about|around|roughly|approximately|close to|only|just|nearly|almost|over|under|more than|"
                      r"less than|at least|typical|average|single|fresh|raw|plain|usda|says|according to|"
                      r"the|serving size)\b", re.I)
 _COOKED_FIRST = ("rice", "pasta", "spaghetti", "chicken", "beef", "pork", "salmon", "fish", "tuna", "beans",
@@ -102,6 +102,13 @@ def _singular(w: str) -> str:
     return w
 
 
+_FL_OZ = 30.5           # grams in a fluid ounce of a drink: USDA's own weights run from 29.6 (water) to 31 (soda, milk)
+
+
+_DRINKS = re.compile(r"\b(?:sodas?|colas?|coke|coca[- ]cola|pepsi|sprite|fanta|dr\.? pepper|root beer|beers?|wines?|milk|juices?|coffee|lattes?|teas?|"
+                     r"water|lemonade|drinks?|gatorade|red bull|smoothies?|cider|cocoa|chocolate milk|kombucha|broth|soup)\b", re.I)
+
+
 def read(text: str) -> Optional[Read]:
     if _ADVICE.search(text):
         return None
@@ -131,7 +138,16 @@ def read(text: str) -> Optional[Read]:
     rest = re.sub(r"\bcalories\b|\bkcals?\b", " ", rest, flags=re.I)
 
     grams, weight = None, ""
-    g = re.search(r"\b(?:per\s+)?(\d+(?:\.\d+)?)\s*(g|grams?|ounces?|oz)\b(?:\s+of)?", rest, re.I)
+    fl = re.search(r"\b(?:an?\s+|one\s+|per\s+)?(?:single\s+)?(\d+(?:\.\d+)?)[- ]?(?:fl(?:uid)?\.?[- ]?)?(?:ounces?|oz)\.?[- ]"
+                   r"(cans?|bottles?|glass|glasses|cups?)\b(?:\s+of)?", rest, re.I)
+    if fl and not _DRINKS.search(text):
+        fl = None                   # a 15 oz can of corn is weighed
+        rest = re.sub(r"\b((?:\d+(?:\.\d+)?)[- ]?(?:ounces?|oz)\.?)[- ](?:cans?|bottles?|glass|glasses|cups?)\b", r"\1", rest, flags=re.I)
+    if fl:                          # a drink's ounces are fluid ounces
+        grams = float(fl.group(1)) * _FL_OZ
+        weight = f"{float(fl.group(1)):g} fl oz"
+        rest = rest[:fl.start()] + " " + rest[fl.end():]
+    g = None if fl else re.search(r"\b(?:per\s+)?(\d+(?:\.\d+)?)\s*(g|grams?|ounces?|oz)\b(?:\s+of)?", rest, re.I)
     if g:
         oz = g.group(2).lower().startswith("o")
         grams = float(g.group(1)) * (28.3495 if oz else 1.0)
@@ -161,17 +177,20 @@ def read(text: str) -> Optional[Read]:
         return None
     food = " ".join(words).strip(" -'").lower()
     food = re.sub(r"\s+(?:is|are|was|were|equals?)$", "", food)      # "a big mac is 1,000 calories"
+    food = _BRANDS.get(food, food)
     if len(food) < 3:
         return None
     return Read(food=food, nutrient=label, ids=ids, amount=float(m.group("n").replace(",", "")), unit=unit,
                 comparator=comparator, approximate=cmp_word in ("about", "around", "roughly", "approximately",
-                                                                  "nearly", "almost", "~"),
+                                                                  "nearly", "almost", "close to", "~"),
                 count=count, size=size, portion_unit=punit, grams=grams, weight=weight,
                 stated_portion=stated, text=text)
 
 
 _CATEGORIES = {"fish", "nut", "cheese", "seed", "beverage", "cereal", "spice", "vegetable", "fruit",
-               "beef", "pork", "chicken", "turkey", "lamb", "milk", "yogurt", "bread", "pasta"}
+               "beef", "pork", "chicken", "turkey", "lamb", "milk", "yogurt", "bread", "pasta", "drink soft"}
+# USDA lists the drink, not the brand: its cola entry is what Coke and Pepsi are.
+_BRANDS = {"coke": "cola", "coca-cola": "cola", "coca cola": "cola", "pepsi": "cola", "regular coke": "cola"}
 
 
 _PLAIN_COOK = ("cooked", "baked", "roasted", "boiled", "broiled", "grilled", "steamed", "dry heat", "poached")
@@ -205,6 +224,14 @@ def _score(desc: str, food: str, text: str, dataset: str = "") -> float:
         s += 6  # "Rice, white, cooked" for "cooked white rice"; "Fish, salmon" for salmon
     else:
         s += 2  # "Yogurt, whole milk": the claim's words, but about something else
+    for other in ("root beer", "non-alcoholic", "nonalcoholic", "ginger beer", "cooking"):
+        if other in desc.lower() and other not in claim:
+            s -= 8  # root beer is not beer, and wine without alcohol is not wine
+    if _DRINKS.search(food) and re.search(r"\blight\b|\bdiet\b|\blow[- ]calorie\b|\breduced\b", d) and not re.search(
+            r"\blight\b|\bdiet\b|\blow[- ]calorie\b|\breduced\b", claim):
+        s -= 4
+    if any(w.lower() not in claim for w in re.findall(r"\b[A-Z]{4,}\b", desc)):
+        s -= 4  # "Beverages, ZEVIA, cola": one maker's product
     if len(segs) > 1:  # "Rice, white and wild" is not white rice
         extra = {_singular(w) for w in segs[1].split()} - claim_words - {"raw", "cooked", "whole", "fresh", "plain"}
         s -= 0.5 * len(extra)

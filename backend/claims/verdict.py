@@ -67,6 +67,7 @@ WHICH_ONE = "more_than_one_record_fits"
 # read as the wrong measure or place, and nothing was available to read it again.
 UNSURE_READING = "claim_could_not_be_read_with_confidence"
 PARTLY_CHECKED = "claim_only_partly_checked"
+HALF_READ = "claim_adds_a_condition_not_read"
 # The claim names no period; read against the day it was said, it does not
 # match, and it may be about some other period.
 PERIOD_NOT_STATED = "claim_does_not_state_its_period"
@@ -93,6 +94,8 @@ class Verdict:
     # figure has been revised since: {"first", "current", "period", "archive"}.
     # The verdict stays Supported; this is what lets a client say so plainly.
     revision: Optional[dict] = None
+    # Which rule gave it ("votes", "figure"), for claims/coverage.py.
+    rule: str = ""
 
     def to_dict(self) -> dict:
         return {

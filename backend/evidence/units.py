@@ -120,7 +120,9 @@ class Quantity:
         # 0 to 10 percent, which is what tenfold made it (3.6% came back Supported).
         if not self.approximate:
             return tol
-        return tol * (4.0 if self.family == PERCENT else 10.0)
+        if self.family == PERCENT:      # "about 5%" is 4 to 6; "about 30%", 28 to 32
+            return tol * (2.0 if abs(self.magnitude) < 15 else 4.0)
+        return tol * 10.0
 
     def compare_to(self, other: "Quantity", tolerance: Optional[float] = None) -> "Comparison":
         """Compare against an authoritative quantity.

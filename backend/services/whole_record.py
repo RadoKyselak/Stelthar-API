@@ -323,6 +323,7 @@ _OF_ALL_TIME = (r"in the history of (?:our|the|this) (?:country|nation|united st
                 r"in (?:u\.?s\.? |american |our |the )?(?:nation['’]?s? |country['’]?s? )?history|at any (?:time|point)|ever recorded|"
                 r"on record|of all time|ever before|ever")
 _NEVER = re.compile(r"\bnever\b|\bnot ever\b|\b(?:has|have)n['’]t ever\b|\bat no (?:point|time)\b", re.I)
+_UNDER_WHOM = re.compile(r"\bunder\s+(?:president\s+|the\s+)?(?:\w+\s+)?(?:" + "|".join(derived._TERM) + r"|administration|presidency)\b(?!['’]?\s*\$?\d)", re.I)
 _ABOVE = re.compile(r"\b(?:above|over|more than|higher than|exceed(?:ed|s)?|topped|surpassed|passed|crossed|"
                     r"greater than|upwards of|beyond)\b", re.I)
 _ATLEAST = re.compile(r"\b(?:at least|as high as)\b", re.I)
@@ -517,13 +518,14 @@ async def _ever(text: str, parsed) -> Optional[Verdict]:
         if want is None or claimed.family not in (want, "unknown", "count" if want == JOBS else want):
             return None
         x = claimed.magnitude
-        if _ABOVE.search(text):
+        held = _UNDER_WHOM.sub(" ", text)       # "never hit 15% under Trump" is not "under 15%"
+        if _ABOVE.search(held):
             op, phrase = ">", "above"
-        elif _BELOW.search(text):
+        elif _BELOW.search(held):
             op, phrase = "<", "below"
-        elif _ATLEAST.search(text):
+        elif _ATLEAST.search(held):
             op, phrase = ">=", "at or above"
-        elif _ATMOST.search(text):
+        elif _ATMOST.search(held):
             op, phrase = "<=", "at or below"
         else:                       # "hit 25%", "been $5": reached, from the side it usually sits on
             middle = sorted(v for _, v in rows)[len(rows) // 2]

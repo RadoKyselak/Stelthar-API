@@ -362,3 +362,52 @@ async def test_a_bill_is_found_by_its_name_in_what_congress_voted_on(monkeypatch
     assert (ref.kind, ref.number, ref.congress) == ("hr", 2347, 119)
     assert ref.canonical == "Bipartisan American Affordability and Jobs Act of 2026"
     assert await bills.find_by_name("the Jobs Act") is None            # too little of a name to match on
+
+
+# ---------------------------------------------------------------- party counts and margins on a confirmation
+JACKSON = {"chamber": "Senate", "date": "2022-04-07", "result": "Nomination Confirmed", "yea": 53, "nay": 47, "congress": 117,
+           "number": 134, "question": "On the Nomination", "tie_breaker": ""}
+
+
+@pytest.fixture
+def jackson(monkeypatch):
+    async def found(r):
+        return {"congress": 117, "session": 2, "number": 134, "title": "Confirmation: Ketanji Brown Jackson, of D.C., to be an "
+                "Associate Justice"}, 1
+
+    async def vote(url):
+        return dict(JACKSON)
+
+    def counts(v, party):
+        yea, nay = {"R": (3, 47), "D": (48, 0), "I": (2, 0)}[party]
+        return {rollcall.YEA: yea, rollcall.NAY: nay, rollcall.NOT_VOTING: 0, rollcall.PRESENT: 0}
+    monkeypatch.setattr(votes, "_confirmation", found)
+    monkeypatch.setattr(votes.rollcall, "vote", vote)
+    monkeypatch.setattr(votes, "_counts", counts)
+    monkeypatch.setattr(votes, "_vote_fact", lambda v, label, shown: regulatory.fact("Senate", label, shown, "https://x"))
+
+
+@pytest.mark.parametrize("claim,want", [
+    ("No Republicans voted to confirm Ketanji Brown Jackson.", CONTRADICTED),
+    ("Three Republicans voted to confirm Ketanji Brown Jackson.", SUPPORTED),
+    ("Ketanji Brown Jackson was confirmed with the votes of three Republicans.", SUPPORTED),
+    ("Ketanji Brown Jackson was confirmed with the votes of nine Republicans.", CONTRADICTED),
+    ("Ketanji Brown Jackson was confirmed without a single Republican vote.", CONTRADICTED),
+    ("Ketanji Brown Jackson was confirmed 53-47 with help from three Republicans.", SUPPORTED),
+    ("Ketanji Brown Jackson was confirmed 60-40 with help from three Republicans.", CONTRADICTED),
+    ("Ketanji Brown Jackson was confirmed by six votes.", SUPPORTED),
+    ("Ketanji Brown Jackson was confirmed by one vote.", CONTRADICTED),
+])
+async def test_who_voted_and_by_how_much(jackson, claim, want):
+    from claims import coverage
+    v = await regulatory.check(claim, None)
+    assert v is not None and v.verdict == want, v and v.headline
+    assert coverage.overlooked(claim, v.rule, want == CONTRADICTED) is None
+
+
+@pytest.mark.parametrize("claim", ["Ketanji Brown Jackson was confirmed with broad Republican support.",
+                                   "Ketanji Brown Jackson was confirmed by a wide margin."])
+async def test_a_party_or_a_margin_not_read_is_noticed(jackson, claim):
+    from claims import coverage
+    v = await regulatory.check(claim, None)
+    assert v.verdict == SUPPORTED and coverage.overlooked(claim, v.rule)

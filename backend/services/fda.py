@@ -16,7 +16,7 @@ does not carry), it returns None and the claim moves on, never a guess.
 """
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
@@ -80,17 +80,17 @@ _APPROVED_WORD = re.compile(r"\bFDA[- ](?:approved|certified|registered)\b|\bapp
 _NOVEL = re.compile(r"\b(?:approved\s+)?(?P<n>\d{1,3})\s+(?:new|novel)\s+(?:drugs|medicines|therapies|molecular entities)\b", re.I)
 _BOXED = [
     re.compile(_P + r"\s+(?:has|have|had|carries|carry|carried|comes with|come with|got|received|now has|includes|bears)"
-                    r"\s+(?:a |an |the )?(?:FDA(?:'s)? )?(?:black[- ]box|boxed)\s+warning"
+                    r"\s+(?:a |an |the )?(?:FDA(?:'s)? )?(?:black[- ]box|boxed|strongest|most serious)\s+warning"
                     r"(?:\s+(?:for|about|on|over|warning of|of)\s+(?P<t>[^.;]+))?", re.I),
     re.compile(_P + r"\s+(?:does not|doesn't|did not|didn't|has no|have no|carries no|lacks?)\s+(?:have\s+|carry\s+)?"
-                    r"(?:a |an |any )?(?:black[- ]box|boxed)\s+warning", re.I),
-    re.compile(r"\bFDA\s+(?:added|put|placed|issued|required)\s+(?:a |an )?(?:black[- ]box|boxed)\s+warning\s+"
+                    r"(?:a |an |any )?(?:black[- ]box|boxed|strongest|most serious)\s+warning", re.I),
+    re.compile(r"\bFDA\s+(?:added|put|placed|issued|required)\s+(?:a |an )?(?:black[- ]box|boxed|strongest|most serious)\s+warning\s+"
                r"(?:on|to|for)\s+" + _P + _END, re.I),
 ]
 _RECALL = [
     re.compile(r"\b(?:FDA|company|firm|maker)\s+(?:has\s+)?recalled\s+" + _P + _END, re.I),
     re.compile(_P + r"\s+(?:was|were|has been|have been|is being|are being|got|had been)\s+(?:voluntarily\s+)?recalled\b", re.I),
-    re.compile(r"\brecalls?\s+of\s+" + _P + _END, re.I),
+    re.compile(r"\brecalls?\s+of\s+(?!(?:19|20)\d\d\b)" + _P + _END, re.I),
     re.compile(_P + r"\s+recalls?\b", re.I),
 ]
 _REASON = re.compile(r"\b(?:over|for|due to|because of|after)\s+(?:a\s+|possible\s+|potential\s+|fears of\s+)*"
@@ -109,6 +109,19 @@ _INDICATION = [
                     r"(?:by the FDA\s+)?(?:only\s+)?(?:for|to treat|to help(?: with)?|as a treatment for)\s+(?P<i>(?!use\b)[^.;,]+)", re.I),
     re.compile(r"\bFDA\s+(?:has\s+)?(?:approved|cleared)\s+" + _P + r"\s+(?:for|to treat|as a treatment for)\s+(?P<i>[^.;,]+)", re.I),
 ]
+# What it was approved for, when the claim also gives a year: "approved in
+# 2017 as a weight-loss drug". The year alone doesn't make that true.
+_USE = re.compile(r"\b(?:as\s+an?\s+(?P<a>[a-z0-9][a-z0-9'’ -]{2,40}?)\s+(?:drug|medication|medicine|treatment|therapy|shot|pill|injection|aid|remedy)\b"
+                  r"|(?:for\s+(?!(?:the|its|a)\s+(?:first|use|sale)|use\b|sale\b|over|adults\b|children\b|kids\b|anyone\b|people\b|emergency)|to\s+treat\s+|"
+                  r"to\s+help\s+with\s+|to\s+(?:prevent|reduce|lower)\s+)(?P<b>[a-z][^.;,]{2,60}))", re.I)
+# The form a claim names, by the route Drugs@FDA lists it under.
+_FORMS = ((re.compile(r"\b(?:pills?|tablets?|capsules?|oral(?:ly)?|by mouth)\b", re.I), ("ORAL",)),
+          (re.compile(r"\b(?:injections?|injectable|injected|shots?|pens?)\b", re.I),
+           ("SUBCUTANEOUS", "INTRAMUSCULAR", "INTRAVENOUS", "INJECTION")),
+          (re.compile(r"\b(?:nasal|nose)\b", re.I), ("NASAL",)),
+          (re.compile(r"\bpatch(?:es)?\b", re.I), ("TRANSDERMAL",)),
+          (re.compile(r"\b(?:creams?|ointments?|gels?|topical)\b", re.I), ("TOPICAL",)),
+          (re.compile(r"\binhale\w*\b", re.I), ("INHALATION",)))
 _APPROVAL = [
     re.compile(r"\bFDA\s+(?:has\s+)?(?:first\s+|officially\s+|finally\s+|just\s+|quietly\s+|never\s+)?"
                r"(?:approved|cleared|authorized|greenlit|green-lit|okayed|OK'?d)\s+" + _P + _END, re.I),
@@ -196,12 +209,19 @@ def _read(text: str) -> Optional[Read]:
                             negated=bool(_SHORTAGE_OVER.search(text)), present=year is None)
     for rx in _INDICATION:
         m = rx.search(text)
+        if m and re.search(r"\bin\s+(?:\w+\s+)?(?:19|20)\d\d$", m.group("p")):
+            return Read("approved_use", product=re.sub(r"\s+in\s+(?:\w+\s+)?(?:19|20)\d\d$", "", m.group("p")),
+                        indication=m.group("i").strip(), year=year, negated=neg, present=present)
         if m:
             return Read("indication", product=m.group("p"), indication=m.group("i").strip(),
                         year=year, negated=neg, present=present)
     for rx in _APPROVAL:
         m = rx.search(text)
         if m and re.search(r"\bFDA\b|Food and Drug", text):
+            use = _USE.search(text, m.end("p"))
+            if use and year:
+                return Read("approved_use", product=m.group("p"), indication=(use.group("a") or use.group("b")).strip(), year=year,
+                            negated=neg, present=present)
             return Read("approval", product=m.group("p"), year=year, negated=neg, present=present,
                         first=bool(re.search(r"\bfirst\b", text, re.I)))
     return None
@@ -227,6 +247,11 @@ async def run(r: Read, text: str, parsed) -> Optional[Verdict]:
             # "distributed by Coast Citrus Distributors": the firm is the most
             # exact name a recall claim gives, so it is tried first.
             products = _clean(_ORIGIN.sub("", r.product)) if r.product else []
+            # "When did Abbott recall those Similac powders": a record of some
+            # other Abbott recall is not an answer.
+            brand = _object(text)
+            if brand and not any(set(_tokens(brand)) <= set(_tokens(n)) for n in products):
+                return await _recall(r, brand)
             for firm in _firms(text):
                 v = await _recall(r, firm, products=products)
                 if v is not None:
@@ -236,7 +261,7 @@ async def run(r: Read, text: str, parsed) -> Optional[Verdict]:
         # the food came from; a place alone would match any firm named for it.
         names = [n for n in names if not _is_place(n)]
         for name in names:
-            fn = {"approval": _approval, "indication": _indication, "boxed": _boxed,
+            fn = {"approval": _approval, "approved_use": _approved_use, "indication": _indication, "boxed": _boxed,
                   "recall": _recall, "shortage": _shortage}[r.kind]
             v = await fn(r, name)
             if v is not None:
@@ -313,6 +338,14 @@ async def _approval(r: Read, name: str) -> Optional[Verdict]:
     # A generic sold under its own name ("SEMAGLUTIDE") is the ingredient, not a brand.
     brand = [] if ingr else [a for a in apps if _brand_match(a, name)]
     relevant, as_brand = (brand, True) if brand else (ingr, False)
+    routes = next((to for rx, to in _FORMS if rx.search(r.text.replace(name, " "))), None)
+    if routes and relevant:
+        # "A pill version of Wegovy": the tablets have an application, and a
+        # date, of their own. One file for two brands dates neither.
+        relevant = [a for a in relevant if any(t in (p.get("route") or "").upper() for t in routes for p in a.get("products") or [])]
+        if not relevant or any(len({(p.get("brand_name") or "").split(" ")[0].upper() for p in a.get("products") or []}) > 1
+                               for a in relevant):
+            return None
     if not relevant:
         return await _approval_other(r, name)
     origs = _originals(relevant)
@@ -335,6 +368,9 @@ async def _approval(r: Read, name: str) -> Optional[Verdict]:
     if old_file and r.year:
         return None
     shown_name = name if not name.islower() else name.lower()
+    form = next((p.get("dosage_form") for p in first_app.get("products") or [] if p.get("dosage_form")), "") if routes else ""
+    if form:
+        shown_name += f" ({form.split(',')[0].split(';')[0].lower()})"
     when = _fmt(first_d)
     fy = _year_of(first_d)
     marketed = any((p.get("marketing_status") or "").lower() != "discontinued"
@@ -382,6 +418,29 @@ async def _approval(r: Read, name: str) -> Optional[Verdict]:
     return verdict(SUPPORTED, f"FDA approved {shown_name} on {when} ({app_no}).", [dp], caveats=caveats)
 
 
+async def _approved_use(r: Read, name: str) -> Optional[Verdict]:
+    """A year and a use together. A use the label has never listed is false in
+    any year, when the label on file is newer than the approval. One it lists
+    could date from any approval, so it is confirmed only where there is a
+    single approval it can be."""
+    if r.negated:
+        return None
+    v = await _indication(replace(r, kind="indication"), name)
+    apps = [a for a in await openfda.applications(name) if _brand_match(a, name)]
+    added = _efficacy_years(apps)
+    when = await _approval(replace(r, kind="approval"), name)
+    if when is None or v is None:
+        return None
+    if when.verdict == CONTRADICTED and r.year not in added:
+        return when                     # nothing was approved that year
+    if v.verdict == CONTRADICTED:
+        dated = [str(l.get("effective_time")) for l in await _labels_for(name) if l.get("effective_time")]
+        return None if dated and max(dated) < added.get(r.year, f"{r.year}1231") else v
+    if when.verdict != SUPPORTED or set(added) - {r.year}:
+        return None
+    return replace(when, evidence=[*when.evidence, *v.evidence])
+
+
 async def _approval_other(r: Read, name: str) -> Optional[Verdict]:
     """Biologics outside Drugs@FDA (the label carries the license), then devices."""
     labs = [l for l in await openfda.labels(name)
@@ -401,8 +460,16 @@ async def _approval_other(r: Read, name: str) -> Optional[Verdict]:
     return await _device(r, name)
 
 
+def _is_trade_name(name: str, trade: str, text: str) -> bool:
+    """Whether a device record is for the product named. "Birth control" in
+    small letters is what a thing is, not what it is called, so it does not
+    find "Essure Permanent Birth Control System"."""
+    n, t = name.lower(), (trade or "").lower()
+    return t.startswith(n) if name.islower() or name.lower() in (text or "") else n in t
+
+
 async def _device(r: Read, name: str) -> Optional[Verdict]:
-    pmas = [p for p in await openfda.pma(name) if name.lower() in (p.get("trade_name") or "").lower()]
+    pmas = [p for p in await openfda.pma(name) if _is_trade_name(name, p.get("trade_name"), r.text)]
     if pmas:
         p = sorted(pmas, key=lambda x: x.get("decision_date") or "")[0]
         when = p.get("decision_date") or ""
@@ -419,7 +486,7 @@ async def _device(r: Read, name: str) -> Optional[Verdict]:
                            claimed=str(r.year))
         return verdict(SUPPORTED, f"FDA approved {name} (PMA {p.get('pma_number')}).", [dp])
     lists = [d for d in await openfda.device_listings(name)
-             if any(name.lower() in (n or "").lower() for n in d.get("proprietary_name") or [])]
+             if any(_is_trade_name(name, n, r.text) for n in d.get("proprietary_name") or [])]
     classes = {(p.get("openfda") or {}).get("device_class") for d in lists for p in d.get("products") or []}
     classes.discard(None)
     if not lists or not classes or not classes <= {"1", "2"}:
@@ -522,6 +589,13 @@ async def _indication(r: Read, name: str) -> Optional[Verdict]:
                          if not _same(b, name) and any(t in _indication_text([l]).lower() for t in terms)})
         if others:
             caveats.append(f"The same active ingredient is approved for that as {', '.join(others[:2])}.")
+    if not found:
+        # openFDA's copy of a label can be months behind the approvals.
+        dated = max((str(l.get("effective_time") or "") for l in labs), default="")
+        newer = max(_efficacy_years([a for a in await openfda.applications(name) if _brand_match(a, name)]).values(), default="")
+        if dated and newer > dated:
+            caveats.append(f"The label on file is dated {_fmt(dated)}; FDA approved another use on {_fmt(newer)}.")
+            confidence = MEDIUM
     says_yes = not r.negated
     if found == says_yes:
         head = (f"{name}'s FDA-approved label lists {r.indication}." if found
@@ -533,8 +607,19 @@ async def _indication(r: Read, name: str) -> Optional[Verdict]:
     return verdict(CONTRADICTED, head, [dp], caveats=caveats, confidence=confidence)
 
 
+def _current(labs: List[dict]) -> List[dict]:
+    """The labels that show today's warnings, best first. Repackagers' copies
+    lag for years: two of Chantix's still print the warning FDA had removed
+    in 2016. The newest label of the drug's own application is the one that
+    counts; a generic with no such label is read from its newest ones."""
+    kept = lambda l: any(re.match(r"(?:NDA|BLA)\d", n) for n in (l.get("openfda") or {}).get("application_number") or [])
+    newest = lambda ls: sorted(ls, key=lambda l: str(l.get("effective_time") or ""), reverse=True)
+    own = newest([l for l in labs if kept(l)])
+    return own[:1] or newest(labs)[:3]
+
+
 async def _boxed(r: Read, name: str) -> Optional[Verdict]:
-    labs = await _labels_for(name)
+    labs = _current(await _labels_for(name))
     if not labs:
         return None
     warn = next((" ".join(l.get("boxed_warning") or []) for l in labs if l.get("boxed_warning")), "")
@@ -591,6 +676,17 @@ def _firms(text: str) -> List[str]:
         if len(name) >= 4 and name.lower() not in ("fda", "the fda"):
             out.append(name)
     return out[:2]
+
+
+_FIRM_RECALLED = re.compile(r"\b(?P<firm>[\w&'’.-]+)\s+(?:(?:voluntarily|just|also)\s+)?recall(?:s|ed|ing)?\s+"
+                            r"(?:[a-z0-9,.]+\s+){0,4}?(?P<p>[A-Z][\w-]{3,})")
+
+
+def _object(text: str) -> str:
+    """The brand a firm recalled: "Similac" in "did Abbott recall those Similac powders"."""
+    m = _FIRM_RECALLED.search(text or "")
+    return "" if m is None or _is_place(m.group("p")) or m.group("firm").lower() in ("fda", "a", "the", "to", "for") \
+        else m.group("p")
 
 
 def _is_place(name: str) -> bool:
@@ -659,7 +755,13 @@ async def _recall(r: Read, name: str, products: List[str] = ()) -> Optional[Verd
               note="FDA enforcement reports, 2012 on.")
     if r.negated:
         return verdict(CONTRADICTED, f"FDA's recall records show {name} was recalled: {_recall_row(latest)}.", [dp])
-    return verdict(SUPPORTED, f"FDA's recall records show it: {_recall_row(latest)}.", [dp])
+    # Recalled more than once: the newest is not always the one meant.
+    days = list(dict.fromkeys(_fmt(x.get("recall_initiation_date") or "") for x in rows_src))
+    more = [d for d in days[1:4] if d]
+    head = f"FDA's recall records show it: {_recall_row(latest)}."
+    if more and not r.year:
+        head += f" Earlier {name} recalls began on {'; '.join(more)}."
+    return verdict(SUPPORTED, head, [dp])
 
 
 async def _shortage(r: Read, name: str) -> Optional[Verdict]:

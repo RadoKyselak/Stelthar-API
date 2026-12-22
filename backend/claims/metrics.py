@@ -271,7 +271,8 @@ _SPECS: List[MetricSpec] = [
         metric="core_inflation_rate", label="Core CPI inflation rate",
         source="BLS", family=PERCENT, series_id="CUUR0000SA0L1E", bls_kind="cpi_yoy",
         phrases=("core inflation rate", "core inflation", "core cpi",
-                 "inflation excluding food and energy"),
+                 *(f"inflation {w} food and energy" for w in ("excluding", "except", "except for", "less", "minus", "without", "ex",
+                                                              "not counting", "leaving out", "stripping out"))),
     ),
     # One category of consumer prices. Every series here was checked against
     # BLS's published 12-month change (Dec 2023 release) before being wired up.

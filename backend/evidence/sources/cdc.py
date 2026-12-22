@@ -28,7 +28,7 @@ key needed).
 Answers are cached for a week; NCHS revises provisional counts monthly.
 """
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
@@ -101,10 +101,22 @@ LE_BY_STATE = {
 }
 
 
+# Life expectancy at birth, final data, each year read off the "Mortality in
+# the United States" Data Brief for it: (all, male, female, brief number).
+# CDC's downloadable national table stops at 2017.
+FINAL_LIFE_EXPECTANCY = {2018: (78.7, 76.2, 81.2, 355), 2019: (78.8, 76.3, 81.4, 395), 2020: (77.0, 74.2, 79.9, 427),
+                         2021: (76.4, 73.5, 79.3, 456), 2022: (77.5, 74.8, 80.2, 492), 2023: (78.4, 75.8, 81.1, 521),
+                         2024: (79.0, 76.5, 81.4, 548)}
+
+
 async def life_expectancy(year: int, sex: str = "Total", place: str = "United States"
                           ) -> Optional[Dict[str, Any]]:
     """{value, year, sex, place, dataset} for life expectancy at birth.
     sex is "Total", "Male" or "Female"; place "United States" or a state name."""
+    if place == "United States" and year in FINAL_LIFE_EXPECTANCY and sex in ("Total", "Male", "Female"):
+        *by_sex, n = FINAL_LIFE_EXPECTANCY[year]
+        v = by_sex[("Total", "Male", "Female").index(sex)]
+        return {"value": v, "shown": f"{v:.1f}", "year": year, "sex": sex, "place": place, "dataset": "", "brief": n}
     if place == "United States" and year <= 2018 and year >= 1900:
         want = {"Total": "Both Sexes"}.get(sex, sex)
         rows = await _rows("cdc_le", LE_HISTORIC, {
@@ -125,10 +137,39 @@ async def life_expectancy(year: int, sex: str = "Total", place: str = "United St
     return {"value": v, "shown": rows[0][val], "year": year, "sex": sex, "place": place, "dataset": dataset}
 
 
+async def national_life_expectancy() -> Dict[int, float]:
+    """{year: years}: both sexes, all races, 1900 on."""
+    rows = await _rows("cdc_le", LE_HISTORIC, {
+        "$where": f"race={_q('All Races')} AND sex={_q('Both Sexes')}", "$limit": "300"})
+    out = {int(r["year"]): v for r in rows if (v := _num(r.get("average_life_expectancy"))) is not None}
+    return {**out, **{y: got[0] for y, got in FINAL_LIFE_EXPECTANCY.items()}}
+
+
 # ------------------------------------------------------------------ drug overdoses
 
 OVERDOSE = "xkb8-kh2a"
 ALL_DRUGS = "Number of Drug Overdose Deaths"
+
+
+# Final national counts, each read off the NCHS Data Brief that published it:
+# (deaths, brief number). CDC's downloadable final counts stop at 2016
+# (dataset xbxb-epbu), and its provisional ones run 1-3% higher.
+FINAL_OVERDOSES = {2017: (70237, 329), 2018: (67367, 356), 2019: (70630, 394), 2020: (91799, 428),
+                   2021: (106699, 457), 2022: (107941, 491), 2023: (105007, 522), 2024: (79384, 549)}
+FINAL_OVERDOSE_DATA = "xbxb-epbu"
+
+
+def brief(number: int) -> str:
+    return f"https://www.cdc.gov/nchs/products/databriefs/db{number}.htm"
+
+
+async def final_overdoses() -> Dict[int, float]:
+    """{year: deaths}: final national counts, 1999 on."""
+    rows = await _rows("cdc_overdose_final", FINAL_OVERDOSE_DATA, {
+        "$where": "state='United States' AND sex='Both Sexes' AND age_group='All Ages' "
+                  "AND race_and_hispanic_origin='All Races-All Origins'", "$limit": "100"})
+    out = {int(r["year"]): v for r in rows if (v := _num(r.get("deaths"))) is not None}
+    return {**out, **{y: float(n) for y, (n, _) in FINAL_OVERDOSES.items()}}
 
 
 async def overdose_deaths(year: int, indicator: str = ALL_DRUGS, state: str = "US"
@@ -167,7 +208,75 @@ CAUSES = {
     "clrd": ("CLRD", "chronic_lower_respiratory"),
     "flu_pneumonia": ("Influenza and pneumonia", "influenza_and_pneumonia"),
     "kidney": ("Kidney disease", "nephritis_nephrotic_syndrome"),
+    "covid": ("COVID-19", "covid_19_underlying_cause"),
+    "liver": ("Chronic liver disease and cirrhosis", ""),
 }
+# The ten leading causes, final counts, from the Data Briefs for 2023 (its
+# table has 2022 beside it) and 2024: {year: (brief number, {cause: deaths})}.
+FINAL_CAUSES = {
+    2022: (521, {"heart": 702880, "cancer": 608371, "accidents": 227039, "covid": 186552, "stroke": 165393, "clrd": 147382,
+                 "alzheimers": 120122, "diabetes": 101209, "kidney": 57937, "liver": 54803}),
+    2023: (521, {"heart": 680981, "cancer": 613352, "accidents": 222698, "stroke": 162639, "clrd": 145357,
+                 "alzheimers": 114034, "diabetes": 95190, "kidney": 55253, "liver": 52222, "covid": 49932}),
+    2024: (548, {"heart": 683491, "cancer": 619876, "accidents": 197449, "stroke": 166852, "clrd": 145643,
+                 "alzheimers": 116022, "diabetes": 94445, "kidney": 55081, "liver": 52274, "suicide": 48824}),
+}
+
+
+async def causes_of(year: int) -> Optional[Tuple[Dict[str, float], int, int]]:
+    """({cause: deaths}, how many of the top ranks they settle, the brief they
+    are from or 0) for a year. Ranks come from the ten leading causes. The
+    tables for 1999-2017 hold 2017's ten, and the monthly counts for 2020 and
+    2021 leave out liver disease, so only the first eight ranks are settled
+    there. None for other years."""
+    if year in FINAL_CAUSES:
+        n, got = FINAL_CAUSES[year]
+        return {k: float(v) for k, v in got.items()}, 10, n
+    if 1999 <= year <= 2017:
+        rows = await _rows("cdc_causes", LEADING_FINAL, {"$where": f"year={_q(year)} AND state={_q('United States')}"})
+        by_name = {name: k for k, (name, _) in CAUSES.items() if k != "all"}
+        got = {by_name[r["cause_name"]]: v for r in rows
+               if r.get("cause_name") in by_name and (v := _num(r.get("deaths"))) is not None}
+        return (got, 8, 0) if len(got) == 10 else None
+    if year in (2020, 2021):
+        keys = [k for k, (_, col) in CAUSES.items() if col and k != "all"]
+        rows = await _rows("cdc_causes", MONTHLY_PROVISIONAL, {
+            "$select": "count(*) AS months," + ",".join(f"sum({CAUSES[k][1]}) AS {k}" for k in keys),
+            "$where": f"year={_q(year)} AND jurisdiction_of_occurrence={_q('United States')}"})
+        if not rows or _num(rows[0].get("months")) != 12:
+            return None
+        got = {k: v for k in keys if (v := _num(rows[0].get(k))) is not None}
+        return (got, 8, 0) if len(got) == len(keys) else None
+    return None
+
+
+async def cause_series(cause: str) -> Dict[int, float]:
+    """{year: deaths} for one cause: final counts to 2017 and from 2022, the
+    summed monthly ones for 2020 and 2021. 2018 and 2019 are not on data.cdc.gov."""
+    name, _ = CAUSES[cause]
+    out: Dict[int, float] = {}
+    if cause != "covid":
+        rows = await _rows("cdc_causes", LEADING_FINAL, {
+            "$where": f"state={_q('United States')} AND cause_name={_q(name)}", "$limit": "50"})
+        out = {int(r["year"]): v for r in rows if (v := _num(r.get("deaths"))) is not None}
+    for year in (2020, 2021, *FINAL_CAUSES):
+        got = await causes_of(year)
+        if got and cause in got[0]:
+            out[year] = got[0][cause]
+    return out
+
+
+# Births registered, each read off the "Births in the United States" Data
+# Brief that gives it. CDC's downloadable counts stop at 2018.
+FINAL_BIRTHS = {2019: (3747540, 442), 2020: (3613647, 442), 2021: (3664292, 507), 2022: (3667758, 507),
+                2023: (3596017, 535), 2024: (3628934, 535)}
+
+
+async def births() -> Dict[int, float]:
+    """{year: births registered in the United States}, 1909 on."""
+    rows = await _rows("cdc_births", "e6fc-ccez", {"$limit": "300"})
+    out = {int(r["year"]): v for r in rows if (v := _num(r.get("birth_number"))) is not None}
+    return {**out, **{y: float(n) for y, (n, _) in FINAL_BIRTHS.items()}}
 
 
 async def cause_deaths(year: int, cause: str) -> Optional[Dict[str, Any]]:
@@ -175,6 +284,9 @@ async def cause_deaths(year: int, cause: str) -> Optional[Dict[str, Any]]:
     counts for 1999-2017, provisional monthly counts summed for full years
     from 2020. None for other years."""
     name, column = CAUSES[cause]
+    if year in FINAL_CAUSES and cause in FINAL_CAUSES[year][1]:
+        n, got = FINAL_CAUSES[year]
+        return {"deaths": float(got[cause]), "year": year, "cause": cause, "final": True, "dataset": "", "brief": n}
     if 1999 <= year <= 2017:
         rows = await _rows("cdc_causes", LEADING_FINAL, {
             "$where": f"year={_q(year)} AND state={_q('United States')} AND cause_name={_q(name)}"})
@@ -182,7 +294,7 @@ async def cause_deaths(year: int, cause: str) -> Optional[Dict[str, Any]]:
         if v is None:
             return None
         return {"deaths": v, "year": year, "cause": cause, "final": True, "dataset": LEADING_FINAL}
-    if year >= 2020:
+    if year >= 2020 and column:
         rows = await _rows("cdc_causes", MONTHLY_PROVISIONAL, {
             "$select": f"sum({column}) AS deaths, count(*) AS months",
             "$where": f"year={_q(year)} AND jurisdiction_of_occurrence={_q('United States')}"})

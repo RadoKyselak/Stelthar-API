@@ -401,6 +401,8 @@ async def lookup(query: str, accessed: Optional[date] = None, *, deep: bool = Fa
         # voted against the infrastructure bill", "how many calories in a
         # big mac") or about a direction ("is rent going up").
         free = await _free_check(text, client_ip)
+        if free is not None and _names_unread_time(text) and (getattr(free, "check", None) or {}).get("verdict") not in _JUDGED:
+            free = None                 # today's figure, for a question about another day
         if free is not None:
             free.elapsed_seconds = round(time.monotonic() - started, 2)
             return free
@@ -408,6 +410,8 @@ async def lookup(query: str, accessed: Optional[date] = None, *, deep: bool = Fa
         # Extension 2.1.2 and older send any text without a figure here,
         # including highlighted sentences: those get the claim check.
         out = await _claim_check(text, client_ip)
+        if not out.ok and _names_unread_time(text):
+            out.headline = r.headline   # not today's figure, for a question about another day
         out.elapsed_seconds = round(time.monotonic() - started, 2)
         return out
     if not finder.available() or finder.gate(text):
@@ -593,10 +597,29 @@ async def _claim_check(text: str, client_ip: Optional[str]) -> LookupResult:
     )
 
 
+_SOME_TIME = re.compile(
+    r"\b(?:(?:right|back|just)\s+)?when\s+(?:the|he|she|they|we|it|covid|president|[a-z]+\s+(?:was|were|took|left|became|ended|started|began|hit|passed|died|won|lost))\b"
+    r"|\bthe\s+(?:month|day|week|quarter|moment|year)\s+(?:that|when|before|after|of\s+the|[a-z]+\s+(?:was|took|left|became|ended|started|began|hit|passed|died|won|lost))\b"
+    r"|\bat\s+the\s+(?:height|peak|worst|start|end|beginning|bottom|time)\s+of\b"
+    r"|\b(?:right|just|shortly|the\s+\w+)\s+(?:before|after)\s+(?!tax|inflation)"
+    r"|\bduring\s+(?:the|world|covid|his|her)\b", re.I)
+
+
+_JUDGED = ("Supported", "Mostly accurate", "Misleading", "Contradicted")
+
+
+def _names_unread_time(text: str) -> bool:
+    from services.derived import that_day
+    text = that_day(text or "")
+    return bool(_SOME_TIME.search(text)) and not re.search(r"\b(?:1[89]|20)\d\d\b", text)
+
+
 async def _by_rules(query: str, accessed: Optional[date] = None) -> LookupResult:
     """The free path: parse, fetch, cite. No model call."""
     started = time.monotonic()
     text = (query or "").strip()
+    from services.derived import that_day
+    text = that_day(text)
 
     def done(result: LookupResult) -> LookupResult:
         result.elapsed_seconds = round(time.monotonic() - started, 2)
@@ -614,6 +637,11 @@ async def _by_rules(query: str, accessed: Optional[date] = None) -> LookupResult
         # "unemployment rate" asks for the figure now: the latest month, not
         # last year's average.
         parsed = replace(parsed, present=True)
+        if _names_unread_time(text):
+            # "The jobless rate when the war ended": a time is meant that was
+            # not read. Today's figure would be a wrong answer to it.
+            return done(LookupResult(query=text, ok=False, reason=PERIOD_UNAVAILABLE, deeper=True,
+                                     headline="Give the month or year you mean, like \u201cMarch 2023\u201d."))
     spec_override = None
 
     from claims.parser import income_band

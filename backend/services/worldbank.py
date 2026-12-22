@@ -27,7 +27,8 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
-from claims.verdict import CONTRADICTED, HIGH, MEDIUM, MOSTLY_ACCURATE, SUPPORTED, Verdict, assess
+from claims.verdict import (CONTRADICTED, HIGH, MEDIUM, MOSTLY_ACCURATE, NO_VALUE_IN_CLAIM, NO_VERDICT, SUPPORTED, Verdict,
+                            assess)
 from config import logger
 from evidence.datapoint import Geography
 from evidence.excerpt import row as ex_row
@@ -130,6 +131,7 @@ def _indicator(text: str) -> Optional[Indicator]:
     return None
 
 
+_STATED = re.compile(r"\b(?:is|are|was|were|has|have|had|will|can|could|does|did|shows?|means?|because|caus\w+|led|leads)\b", re.I)
 # Qualifiers the national total cannot answer.
 _SUBGROUP = re.compile(
     r"\b(youth|young (?:people|adults|workers|men|women)|teens?|teenagers?|women|men|female|male|"
@@ -451,8 +453,10 @@ async def _check(text: str, parsed) -> Optional[Verdict]:
     if len(years) > 1:
         return None
     fig = _figure(text, ind)
-    if fig is None:
-        return None
+    if fig is None:                     # "South Korea fertility rate 2023": asked, not claimed
+        from claims.coverage import asserts, is_question
+        if asserts(text) or re.search(r"\d", _YEAR.sub(" ", text)) or not is_question(text) and _STATED.search(text):
+            return None
     geo = _geography(text)
     if geo is not None and geo.level not in ("nation", "unknown"):
         return None  # a U.S. state, county, city or ZIP: not ours
@@ -476,6 +480,12 @@ async def _check(text: str, parsed) -> Optional[Verdict]:
     row = obs[0] if year is None else next((o for o in obs if o["year"] == year), None)
     if row is None:
         return None  # not published for that year (yet): the next step can look further
+    if fig is None:
+        name, value = f"{_possessive(_display_name(country))} {ind.noun}", _fmt(row["value"], ind)
+        return Verdict(verdict=NO_VERDICT, confidence=HIGH, reason=NO_VALUE_IN_CLAIM, official_display=f"{value} ({row['year']})",
+                       headline=f"World Bank ({DATASET}): {name} was {value} in {row['year']}"
+                                f"{' ' + ind.qualifier if ind.qualifier else ''}.",
+                       evidence=[_datapoint(ind, country, row, obs)], caveats=[ind.note] if ind.note else [])
     return _judge(text, parsed, ind, country, row, obs, fig, assumed_year=year is None)
 
 
@@ -487,12 +497,10 @@ def _geography(text: str):
         return None
 
 
-def _judge(text: str, parsed, ind: Indicator, country: Dict[str, str], row: Dict, obs: List[Dict],
-           fig: Figure, assumed_year: bool) -> Optional[Verdict]:
+def _datapoint(ind: Indicator, country: Dict[str, str], row: Dict, obs: List[Dict]):
     year, value = row["year"], row["value"]
-    name = _display_name(country)
     official = _fmt(value, ind)
-    label = f"{_possessive(name)} {ind.noun}"
+    label = f"{_possessive(_display_name(country))} {ind.noun}"
     rows = [ex_row("Indicator", f"{row['indicator']} ({ind.code})"),
             ex_row("Country", country["name"])]
     rows += [ex_row(str(o["year"]), _fmt(o["value"], ind), cited=o["year"] == year)
@@ -500,9 +508,18 @@ def _judge(text: str, parsed, ind: Indicator, country: Dict[str, str], row: Dict
     dp = fact(SOURCE, f"{label}, {year}", official, _url(ind.code, country["iso2"]), year=year,
               basis=DATASET, series_id=ind.code, rows=rows, magnitude=value, family=ind.family,
               note=ind.note, units=_units_label(ind))
-    dp = replace(dp, metric="world_development_indicator",
-                 geography=Geography(name=country["name"], level="nation", fips=country["iso3"]),
-                 as_of=row.get("last_updated") or None, raw_value=repr(value))
+    return replace(dp, metric="world_development_indicator",
+                   geography=Geography(name=country["name"], level="nation", fips=country["iso3"]),
+                   as_of=row.get("last_updated") or None, raw_value=repr(value))
+
+
+def _judge(text: str, parsed, ind: Indicator, country: Dict[str, str], row: Dict, obs: List[Dict],
+           fig: Figure, assumed_year: bool) -> Optional[Verdict]:
+    year, value = row["year"], row["value"]
+    name = _display_name(country)
+    official = _fmt(value, ind)
+    label = f"{_possessive(name)} {ind.noun}"
+    dp = _datapoint(ind, country, row, obs)
     if parsed is None:
         from claims.parser import parse_claim
         parsed = parse_claim(text)

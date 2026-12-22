@@ -1,8 +1,8 @@
 """Questions written by someone who had not seen this code.
 
-Two sets, each written by a separate agent given only a description of what
+Five sets, each written by separate agents given only a description of what
 the service covers, each with the answer its author checked on the web. Half
-of each (by a hash of the question) was used to find and fix faults; the
+of the first two (by a hash of the question) was used to find and fix faults; the
 other half was scored once, unseen.
 
     independent_blind.jsonl     90 questions, 1 Dec 2026
@@ -15,13 +15,31 @@ other half was scored once, unseen.
         seen half    29/51     45/51
         unseen half  28/49     29/49
 
-The second unseen half is the number to believe: fixes found on one half
-barely carry to the other. Both sets are regression sets now; for a fresh
-measure, have new questions written the same way.
+Three more sets were written the same way in December 2026, to measure the
+reader (services/reader.py) and the claim language it translates into
+(services/compute.py). "Free" is the rules alone. "With the reader" answers
+its one call from a stand-in: Claude Haiku given the same prompt outside the
+API. Web search was off, so a "declined" here is one production would search
+for. Each score is the first run on questions nobody had fixed anything for:
+
+                                      old code   new, free   with the reader
+        set 2, unseen half (49)                              38   3 wrong
+        set 3, unseen half (70)                              43   4 wrong
+        set 4 (90)                    16         17          57   7 wrong
+        set 5 (60)                     7          8          27   2 wrong
+
+    All four: 165 of 269 (61%), 16 wrong (6%). Set 5 is the newest and the
+    lowest, 45%, and the number to believe. The code has changed since, so
+    the code as it stands has no fresh score.
+
+Fixes found on one set barely carry to the next. Every set has been opened
+since and is a regression set now, so a later, higher score on it is not a
+fresh one. For a fresh measure, have new questions written the same way.
 
     python -m eval.independent              # the first set, all 90
     python -m eval.independent 2            # the second set
-    python -m eval.independent 2 unseen     # its half that was scored once
+    python -m eval.independent 5            # the newest; 3 and 4 work the same way
+    python -m eval.independent 2 unseen     # the half that was scored once
 """
 import asyncio, hashlib, json, pathlib, sys
 from collections import Counter
@@ -29,7 +47,7 @@ from eval.messy import ask
 
 HERE = pathlib.Path(__file__).parent
 args = sys.argv[1:]
-name = "independent_blind_2.jsonl" if "2" in args else "independent_blind.jsonl"
+name = next((f"independent_blind_{n}.jsonl" for n in ("2", "3", "4", "5") if n in args), "independent_blind.jsonl")
 rows = [json.loads(l) for l in (HERE / name).read_text().splitlines() if l.strip().startswith("{")]
 which = next((a for a in args if a in ("seen", "unseen")), "")
 if which in ("seen", "unseen"):
@@ -51,13 +69,15 @@ def grade(w, g):
     if declined: return "right"
     return "WRONG" if lab in V else "answered, should decline"
 async def main():
-    out = []
-    for w in rows:
-        try: g = await asyncio.wait_for(ask(w["q"], False), 90)
-        except Exception as e: g = {"label": f"ERROR {type(e).__name__}", "text": "", "chart": None}
-        out.append({**w, **g, "grade": grade(w, g)})
+    gate = asyncio.Semaphore(6)
+    async def one(w):
+        async with gate:
+            try: g = await asyncio.wait_for(ask(w["q"], False), 90)
+            except Exception as e: g = {"label": f"ERROR {type(e).__name__}", "text": "", "chart": None}
+        return {**w, **g, "grade": grade(w, g)}
+    out = await asyncio.gather(*(one(w) for w in rows))
     (HERE / "results").mkdir(exist_ok=True)
-    json.dump(out, open(HERE / "results" / "independent.json", "w"), indent=1)
+    json.dump(out, open(HERE / "results" / f"{pathlib.Path(name).stem}{'_' + which if which else ''}.json", "w"), indent=1)
     c = Counter(r["grade"] for r in out)
     print(f"{len(out)} scored: {c['right']} right ({100*c['right']/len(out):.0f}%) | {dict(c)}")
     if quiet: return

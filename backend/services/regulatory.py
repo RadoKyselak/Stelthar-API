@@ -14,7 +14,7 @@ import re
 from dataclasses import replace
 from typing import List, Optional, Sequence
 
-from claims.verdict import HIGH, Verdict, assess
+from claims.verdict import CONTRADICTED, HIGH, SUPPORTED, Verdict, assess
 from evidence.datapoint import POINT_IN_TIME, Datapoint, Geography, Period
 from evidence.excerpt import make as make_excerpt, row as ex_row
 from evidence.units import UNKNOWN, Quantity, parse_quantity
@@ -171,28 +171,46 @@ def search_hint(text: str) -> str:
             "health": health.SEARCH_HINT}.get(topic(text), "")
 
 
+_MARGIN = re.compile(r"\bby\s+(?:(?:just|only|a|an)\s+)*(?P<n>single|one|two|three|four|five|six|seven|eight|nine|ten|\d{1,3})"
+                     r"[- ]votes?\b(?!\s+of\b|\s*(?:to|-|–|against)\s*\d)", re.I)
+_SMALL = {"single": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+          "ten": 10}
+
+
+def _with_margin(text: str, v: Verdict) -> Verdict:
+    """"Passed by one vote", held to the tally the answer already shows."""
+    both = re.search(r"\bby\s+(\d{1,3})\s+votes\s+(?:to|against)\s+(\d{1,3})\b", text or "", re.I)
+    if both and v.verdict == SUPPORTED:     # "by 53 votes to 47" is the count itself
+        same = f"{both.group(1)}–{both.group(2)}" in (v.headline or "").replace("-", "–")
+        return replace(v, rule=f"{v.rule}+margin") if same else v
+    m = _MARGIN.search(text or "")
+    tallies = {tuple(map(int, t)) for t in re.findall(r"\b(\d{1,3})[–-](\d{1,3})\b", v.headline or "")}
+    if m is None or v.verdict != SUPPORTED or len(tallies) != 1:
+        return v
+    said, ((yea, nay),) = _SMALL.get(m.group("n").lower()) or int(m.group("n")), tallies
+    gap = abs(yea - nay)
+    if said == yea and said > 20:   # "confirmed by 53 votes": how many, not by how many
+        return replace(v, rule=f"{v.rule}+margin")
+    if gap == said:
+        return replace(v, rule=f"{v.rule}+margin")
+    if abs(gap - said) == 1:
+        return v                    # "one vote" said of 51-49: one vote the other way ties it
+    if not re.search(r"\bconfirm|\bnominat|\bnominee", text, re.I):
+        return v                    # a bill can pass a chamber twice, by two margins, and this is one of them
+    return replace(v, verdict=CONTRADICTED, rule=f"{v.rule}+margin",
+                   headline=f"{v.headline} That is a margin of {gap}, not {said}.")
+
+
 async def check(text: str, parsed) -> Optional[Verdict]:
     """A claim checked against the publisher's own record (Congress.gov and
     state legislatures, FDA, FTC, USDA, FBI, CDC, World Bank), or None."""
-    from services import bills, crime, fda, ftc, health, nutrition, register, votes, worldbank
-    v = await votes.check(text, parsed)
-    if v is None:
-        v = await bills.check(text, parsed)
-    if v is None:
-        v = await fda.check(text, parsed)
-    if v is None:
-        v = await ftc.check(text, parsed)
-    if v is None:
-        v = await register.check(text, parsed)
-    if v is None:
-        v = await nutrition.check(text, parsed)
-    if v is None:
-        v = await crime.check(text, parsed)
-    if v is None:
-        v = await health.check(text, parsed)
-    if v is None:
-        v = await worldbank.check(text, parsed)
-    if v is None:
-        from services import shutdowns
-        v = await shutdowns.check(text, parsed)
-    return v
+    from services import bills, causes, crime, fda, ftc, health, nutrition, register, shutdowns, votes, worldbank
+    for name, module in (("votes", votes), ("bills", bills), ("fda", fda), ("ftc", ftc), ("register", register),
+                         ("nutrition", nutrition), ("crime", crime), ("causes", causes), ("health", health),
+                         ("worldbank", worldbank),
+                         ("shutdowns", shutdowns)):
+        v = await module.check(text, parsed)
+        if v is not None:
+            v = replace(v, rule=v.rule or name)         # a module may name the narrower branch that answered
+            return _with_margin(text, v) if name in ("votes", "bills") else v
+    return None

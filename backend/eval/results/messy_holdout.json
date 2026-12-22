@@ -1,6 +1,6 @@
 {
  "queries": 50,
- "passed": 49,
+ "passed": 50,
  "by_kind": {
   "verdict": [
    16,
@@ -11,7 +11,7 @@
    9
   ],
   "figure": [
-   16,
+   17,
    17
   ],
   "choices": [
@@ -23,8 +23,8 @@
    6
   ]
  },
- "seconds": 4.6,
- "charts": 25,
+ "seconds": 3.2,
+ "charts": 26,
  "rows": [
   {
    "q": "has the fda approved wegovy",
@@ -247,7 +247,7 @@
    "want": "answered",
    "route": "check",
    "label": "Supported",
-   "text": "Yes. Consumer prices rose 3.7% over the 12 months to September 2026 (3.0% a year earlier).",
+   "text": "Yes. Consumer prices rose 3.7% over the 12 months to November 2026 (2.7% a year earlier).",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -257,7 +257,7 @@
    "want": "answered",
    "route": "check",
    "label": "Contradicted",
-   "text": "No. Unemployment rate was 4.1% in October 2026: down from 4.4% a year earlier and unchanged from 4.1% three months earlier.",
+   "text": "No. Unemployment rate was 4.0% in November 2026: down from 4.5% a year earlier and down from 4.1% three months earlier.",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -267,7 +267,7 @@
    "want": "answered",
    "route": "check",
    "label": "Contradicted",
-   "text": "No. CPI-U inflation rate was 3.7% in September 2026: up from 3.0% a year earlier and up from 3.5% three months earlier.",
+   "text": "No. CPI-U inflation rate was 3.7% in November 2026: up from 2.7% a year earlier and up from 3.4% three months earlier.",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -277,7 +277,7 @@
    "want": "answered",
    "route": "check",
    "label": "Contradicted",
-   "text": "No. 30-year fixed-rate mortgage average was 7.2% in November 2026: up from 6.2% a year earlier and up from 6.7% three months earlier.",
+   "text": "No. 30-year fixed-rate mortgage average was 7.2% in December 2026: up from 6.2% a year earlier and up from 7.0% three months earlier.",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -287,7 +287,7 @@
    "want": "answered",
    "route": "check",
    "label": "Official figure",
-   "text": "Average price of electricity (per kWh) was $0.19 in October 2026: up from $0.19 a year earlier and down from $0.20 three months earlier. Over the past 10 years it has ranged from $0.13 (November 2016) to $0.20 (June 2026).",
+   "text": "Average price of electricity (per kWh) was $0.19 in November 2026: up from $0.19 a year earlier and down from $0.20 three months earlier. Over the past 10 years it has ranged from $0.13 (November 2016) to $0.20 (June 2026).",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -298,7 +298,7 @@
    "has": "a year earlier",
    "route": "check",
    "label": "Official figure",
-   "text": "Average price of regular unleaded gasoline (per gallon) was $4.45 in October 2026: up from $3.24 a year earlier and up from $4.09 three months earlier. Over the past 10 years it has ranged from $1.88 (April 2020) to $5.06 (June 2022).",
+   "text": "Average price of regular unleaded gasoline (per gallon) was $3.95 in November 2026: up from $3.23 a year earlier and down from $4.20 three months earlier. Over the past 10 years it has ranged from $1.88 (April 2020) to $5.06 (June 2022).",
    "choices": 0,
    "chart": "trend",
    "ok": true
@@ -309,7 +309,7 @@
    "has": "debt",
    "route": "check",
    "label": "Official figure",
-   "text": "Total public debt outstanding was $40.91 trillion (as of 2026-11-30 (daily figure, as of 2026-11-30)).",
+   "text": "Total public debt outstanding was $40.86 trillion (as of 2026-12-18 (daily figure, as of 2026-12-18)).",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -320,7 +320,7 @@
    "has": "inflation",
    "route": "find",
    "label": "Official figure",
-   "text": "CPI-U inflation rate: 3.7% \u2014 September 2026 (12-month change from September 2025, not seasonally adjusted) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series. An annual average computed from its months can differ from BLS's by 0.1.",
+   "text": "CPI-U inflation rate: 3.7% \u2014 November 2026 (12-month change from November 2025, not seasonally adjusted) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -331,7 +331,7 @@
    "has": "nemployment",
    "route": "find",
    "label": "Official figure",
-   "text": "Unemployment rate: 4.1% \u2014 October 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series. An annual average computed from its months can differ from BLS's by 0.1.",
+   "text": "Unemployment rate: 4.0% \u2014 November 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -342,7 +342,7 @@
    "has": "inflation",
    "route": "find",
    "label": "Official figure",
-   "text": "CPI-U inflation rate: 3.7% \u2014 September 2026 (12-month change from September 2025, not seasonally adjusted) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series. An annual average computed from its months can differ from BLS's by 0.1.",
+   "text": "CPI-U inflation rate: 3.7% \u2014 November 2026 (12-month change from November 2025, not seasonally adjusted) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -353,7 +353,7 @@
    "has": "eggs",
    "route": "find",
    "label": "Official figure",
-   "text": "Average price of a dozen grade A large eggs: $2.320 \u2014 October 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series. An annual average computed from its months can differ from BLS's by 0.1.",
+   "text": "Average price of a dozen grade A large eggs: $2.301 \u2014 November 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -364,7 +364,7 @@
    "has": "gasoline",
    "route": "find",
    "label": "Official figure",
-   "text": "Average price of regular unleaded gasoline (per gallon): $4.454 \u2014 October 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series. An annual average computed from its months can differ from BLS's by 0.1.",
+   "text": "Average price of regular unleaded gasoline (per gallon): $3.948 \u2014 November 2026 (latest monthly observation) BLS's own service didn't answer, so this was read from FRED (Federal Reserve Bank of St. Louis), which republishes BLS's series.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -419,7 +419,7 @@
    "has": "California",
    "route": "find",
    "label": "Official figure",
-   "text": "Unemployment rate in California: 5.0% \u2014 October 2026 (latest monthly observation) Showing \u201ccalifornia\u201d for \u201ccalifronia\u201d.",
+   "text": "Unemployment rate in California: 5.0% \u2014 November 2026 (latest monthly observation) Showing \u201ccalifornia\u201d for \u201ccalifronia\u201d.",
    "choices": 0,
    "chart": null,
    "ok": true
@@ -440,11 +440,11 @@
    "want": "figure",
    "has": "sugar",
    "route": "find",
-   "label": "Can't verify",
-   "text": "No official series matches \u201chow much sugar is in a can of coke\u201d. ",
+   "label": "Official record",
+   "text": "USDA FoodData Central (\u201cSoft drink, cola\u201d): one can cola (372 g) has 37 g of sugar.",
    "choices": 0,
-   "chart": null,
-   "ok": false
+   "chart": "nutrition",
+   "ok": true
   },
   {
    "q": "how did the house vote on the chips act",
@@ -484,8 +484,8 @@
    "want": "choices",
    "route": "find",
    "label": "Which one?",
-   "text": "The Senate held 1 recorded vote on November 30, 2026: Confirming Kyle Frederick Reardon, of Alaska, to be U.S. District Judge for the District o (confirmed, 59\u201336).",
-   "choices": 1,
+   "text": "The Senate's list shows no recorded vote on December 21, 2026 so far. Its most recent were on December 20, 2026. The Senate held 10 recorded votes on December 20, 2026: On Cloture on the Motion to Proceed S. 4784 (rejected, 56\u201342); On the Motion S. 1353 (agreed to, 73\u201325); Confirming Gregory Todd Butler, of Mississippi, to be U.S. Circuit Judge for the Fifth Cir (confirmed, 51\u201347); Confirming Nathaniel Morris, of Kentucky, to be Ambassador of the United States of America (rejected, 44\u201354); Confirming Peter A. Feldman, of the District of Columbia, to be a Commissioner of the Cons (confirmed, 51\u201347); Confirming Gary Lawkowski, of Virginia, to be General Counsel of the Office of the Directo (confirmed, 51\u201347); Confirming Christopher Mufarrige, of Texas, to be a Federal Trade Commissioner (rejected, 47\u201351); On the Motion S. 4668 (agreed to, 71\u201327).",
+   "choices": 8,
    "chart": null,
    "ok": true
   },
@@ -494,8 +494,8 @@
    "want": "choices",
    "route": "check",
    "label": "Which one?",
-   "text": "The Senate held 2 recorded votes on December 1, 2026: Confirming Robert E. Long, Jr., of Florida, to be U.S. District Judge for the Middle Distr (confirmed, 52\u201346); Confirming Daniel Lewis Ballou, of Kentucky, to be District Judge for the Eastern District (confirmed, 53\u201346).",
-   "choices": 2,
+   "text": "The Senate's list shows no recorded vote on December 22, 2026 so far. Its most recent were on December 20, 2026. The Senate held 10 recorded votes on December 20, 2026: On Cloture on the Motion to Proceed S. 4784 (rejected, 56\u201342); On the Motion S. 1353 (agreed to, 73\u201325); Confirming Gregory Todd Butler, of Mississippi, to be U.S. Circuit Judge for the Fifth Cir (confirmed, 51\u201347); Confirming Nathaniel Morris, of Kentucky, to be Ambassador of the United States of America (rejected, 44\u201354); Confirming Peter A. Feldman, of the District of Columbia, to be a Commissioner of the Cons (confirmed, 51\u201347); Confirming Gary Lawkowski, of Virginia, to be General Counsel of the Office of the Directo (confirmed, 51\u201347); Confirming Christopher Mufarrige, of Texas, to be a Federal Trade Commissioner (rejected, 47\u201351); On the Motion S. 4668 (agreed to, 71\u201327).",
+   "choices": 8,
    "chart": null,
    "ok": true
   },
