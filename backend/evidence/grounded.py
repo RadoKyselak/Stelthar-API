@@ -196,6 +196,12 @@ Rules:
   reach", "maximum", "all options") is not money obligated, spent or paid, and a
   budget request is not an appropriation. Use the source's figure of the same
   kind, and name the kind in OFFICIAL_VALUE.
+- A claim in the present tense is about now. Check whether what it describes has
+  since ended or been replaced (a product no longer made, a program closed). If it
+  has, say so first in EXPLANATION: an old figure does not make the claim current.
+- Rest the verdict only on what an official or reliable page in your results says.
+  If the fact that decides it is only in a summary you could not confirm, set
+  VERDICT to NO_EVIDENCE.
 - If the claim is not empirically checkable (opinion, prediction, value judgement),
   set VERDICT to NOT_EMPIRICAL.
 - If reliable sources cover the claim's subject but none supports its specific
@@ -297,6 +303,22 @@ _VALID_VERDICTS = {
 }
 
 
+# The answer saying it could not confirm what it rests on. Live on 2026-12-21, a
+# penny claim was "Misleading, high confidence" on a figure that "I could not
+# confirm on an official page". "Auditors could not verify $2 billion" is a
+# finding, not this, so it takes "I" or words about the search's own sources.
+_UNCONFIRMED_RE = re.compile(
+    r"(?<!War )\bI\s+(?:could\s+not|couldn['’]t|cannot|can['’]t|did\s+not|didn['’]t|have\s+not|haven['’]t|"
+    r"(?:was|am)\s+(?:unable|not\s+able)\s+to)\b[^.;]{0,40}?\b(?:confirm|verify|find|locate|access|open|check)"
+    r"|\bnot\s+(?:be\s+|been\s+)?(?:independently\s+)?(?:confirm|verif)(?:ied|ed|y)?\s+(?:it\s+)?"
+    r"(?:on|against|from|with)\s+(?:an?\s+|the\s+|any\s+)?(?:official|primary)\b"
+    r"|\b(?:per|from|via|according to)\s+(?:an?\s+)?secondary\s+(?:summary|source|report|account)",
+    re.IGNORECASE,
+)
+UNCONFIRMED = ("The search could not confirm the figure or fact this turns on from an official or reliable "
+               "page, so no verdict is given. The pages it found are listed below.")
+
+
 def _parse_fields(text: str) -> Dict[str, str]:
     out: Dict[str, str] = {}
     for key, rx in _FIELD_RE.items():
@@ -316,6 +338,12 @@ def _parse_fields(text: str) -> Dict[str, str]:
             out[k] = ""
     if "catch" in out:      # a yes or a no, nothing written: "yes" or ""
         out["catch"] = "yes" if re.match(r"\W*yes\b", out["catch"], re.I) else ""
+    if _UNCONFIRMED_RE.search(out.get("explanation") or ""):
+        if out["verdict"] != "NOT_EMPIRICAL":
+            out["verdict"] = "NO_EVIDENCE"
+        out.update(official_value="", period="", explanation=UNCONFIRMED)
+        if "catch" in out:
+            out["catch"] = ""
     # Output caps. Only these parsed fields ever reach a caller, and each is
     # short — so the endpoint cannot be used to get free long-form text out
     # of the model, whatever the claim asks for.

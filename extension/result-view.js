@@ -1364,9 +1364,9 @@
 
   // Real claims, each answered from an agency's own data (no AI search).
   const EXAMPLES = [
-    "A dozen eggs cost $4.82 in January 2023",
-    "Unemployment in Texas was 4.1% in 2023",
-    "The federal deficit was $1.8 trillion in 2024",
+    "The economy added 200,000 jobs in November 2026",
+    "Gasoline prices fell 8.6 percent in November 2026",
+    "The Senate passed the One Big Beautiful Bill 51-50",
   ];
 
   // A lone web address: the page it names is fetched and checked.

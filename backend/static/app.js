@@ -18,9 +18,9 @@
   const out = $("out");
   const MODES = {
     check: { tab: $("mode-check"), label: "Claim to check", button: "Check",
-      placeholder: "Unemployment in Texas was 4.1% in 2023" },
+      placeholder: "Gas prices fell 8.6% in November 2026" },
     find: { tab: $("mode-find"), label: "Number to find", button: "Find",
-      placeholder: "unemployment rate texas 2023" },
+      placeholder: "unemployment rate texas 2025" },
   };
   let mode = "check";
   let ticket = 0;
