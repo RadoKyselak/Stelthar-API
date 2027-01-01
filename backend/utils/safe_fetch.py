@@ -35,7 +35,7 @@ MAX_BYTES = 2 * 1024 * 1024
 MAX_REDIRECTS = 4
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 # Says who is asking and where to read about it; sites can then choose.
-USER_AGENT = "Mozilla/5.0 (compatible; ProjectMirador/2.2; +https://stelthar-api.vercel.app/about)"
+USER_AGENT = "Mozilla/5.0 (compatible; ProjectMirador/2.2; +https://getmirador.tech/about)"
 _PORTS = {"http": 80, "https": 443}
 _TEXT_TYPES = ("text/html", "application/xhtml+xml", "text/plain")
 

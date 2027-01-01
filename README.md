@@ -103,7 +103,7 @@ The Stelthar API powers Project Mirador and is available for integration into yo
 
 ```javascript
 // Check every claim in a passage (call this from a server, not a web page)
-fetch('https://stelthar-api.vercel.app/v2/check', {
+fetch('https://getmirador.tech/v2/check', {
   method: 'POST',
   headers: {
     'Content-Type': 'application/json',
@@ -190,7 +190,7 @@ serving. `GET /health` shows the model in use and which source keys are set.
 
 ### Base URL
 ```
-https://stelthar-api.vercel.app
+https://getmirador.tech
 ```
 
 ### Endpoints
@@ -210,8 +210,8 @@ Every check carries a `display` block: the verdict, each figure compared (claim 
 with the gap), how the claim was read, the sources (agency, dataset, series, link) and a
 ready-to-paste citation. The extension's side panel and the site render this block.
 
-The site documents the API at [/developers](https://stelthar-api.vercel.app/developers) and the rules
-behind each verdict at [/methodology](https://stelthar-api.vercel.app/methodology). What changed in 2.2,
+The site documents the API at [/developers](https://getmirador.tech/developers) and the rules
+behind each verdict at [/methodology](https://getmirador.tech/methodology). What changed in 2.2,
 its switches and how to roll each part back: [docs/release-2.2.md](docs/release-2.2.md).
 
 #### `POST /verify`
