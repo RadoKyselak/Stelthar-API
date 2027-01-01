@@ -16,7 +16,7 @@ from models.verdicts import VerificationResponse
 from services.verification_service import VerificationService
 from services.verify_v2 import to_response_dict, verify as verify_v2
 from services.lookup import lookup, to_response_dict as lookup_to_response_dict
-from services import verify_compat
+from services import share_cards, verify_compat
 from utils import usage as _usage
 from utils import gemini_models, spend_guard
 from utils.request_limits import client_ip as _client_ip, limit
@@ -176,6 +176,8 @@ _STATIC_TYPES = {
     "og-contradicted.png": "image/png",
     "og-misleading.png": "image/png",
     "og-published.png": "image/png",
+    # The pictures a link to the site itself takes turns showing.
+    **{name: "image/jpeg" for name in share_cards.FILES.values()},
 }
 
 # Link-preview, search and assistant crawlers don't ask for text/html, but
@@ -196,12 +198,16 @@ def _wants_page(request: Request) -> bool:
 
 
 @app.api_route("/", methods=["GET", "HEAD"])
-async def home(request: Request):
-    """The web page for browsers and link previews; a status line for API clients and monitors."""
+async def home(request: Request, card: str = ""):
+    """The web page for browsers and link previews; a status line for API clients
+    and monitors. `card` names the preview's picture (services/share_cards.py)."""
     if not _wants_page(request):
         return {"status": "ok", "message": "Stelthar-API is running :)"}
-    return HTMLResponse((_STATIC / "index.html").read_text(encoding="utf-8"),
-                        headers={"Cache-Control": "no-cache"})
+    html = (_STATIC / "index.html").read_text(encoding="utf-8")
+    if config.SHARE_CARDS:
+        html = share_cards.with_card(html, card)
+        await _usage.count_tap(request, card)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/privacy")

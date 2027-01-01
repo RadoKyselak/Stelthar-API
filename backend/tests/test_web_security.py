@@ -36,7 +36,7 @@ class TestPage:
                    "LinkedInBot/1.0", "Mozilla/5.0 (compatible; Discordbot/2.0)", "WhatsApp/2.23"):
             page = test_client.get("/", headers={"user-agent": ua, "accept": "*/*"})
             assert page.headers["content-type"].startswith("text/html"), ua
-            assert 'property="og:image" content="https://getmirador.tech/static/og.png"' in page.text
+            assert 'property="og:image" content="https://getmirador.tech/static/share-' in page.text
             assert 'name="twitter:card" content="summary_large_image"' in page.text
         assert test_client.head("/", headers={"user-agent": "facebookexternalhit/1.1"}).status_code == 200
         img = test_client.get("/static/og.png")

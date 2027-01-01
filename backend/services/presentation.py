@@ -403,6 +403,15 @@ def _is_a_figure(text: str) -> bool:
     return bool(text) and len(text) <= 32 and len(text.split()) <= 5 and any(ch.isdigit() for ch in text)
 
 
+def _asks_first(v, status: str) -> bool:
+    """Whether this claim's link preview asks "true or false?" (routes/share.py).
+    The words sent with the link must not give the answer away.
+    A verdict from the paid search is not among them: that page runs on free
+    data, cannot settle the claim, and so its preview does not ask."""
+    import config
+    return bool(config.SHARE_CARDS and status == "ok" and v.verdict != V.NO_VERDICT and v.tier != "grounded")
+
+
 def share_url(claim: str) -> str:
     """The page that shows this claim's check to someone else (routes/share.py)."""
     import config
@@ -635,7 +644,8 @@ def build_display(v) -> Dict[str, Any]:
         "notes": notes,
         "citation": citation,
         "citation_html": citation_html,
-        "share_text": _share_text(label, v, comparisons, citation.split("\n")[0] if citation else ""),
+        "share_text": (f"True or false? “{v.claim.strip()}”" if _asks_first(v, status) else
+                       _share_text(label, v, comparisons, citation.split("\n")[0] if citation else "")),
         "share_url": share_url(v.claim) if status == "ok" else "",
         "checked_on": today().isoformat(),
         "fact_checks": list(getattr(v, "fact_checks", None) or [])[:3],

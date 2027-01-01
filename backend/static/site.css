@@ -196,3 +196,4 @@ body:not(:has(#out:not(:empty))) .main { flex: none; padding-bottom: 0; }
 
 /* Benchmarks: one bar per system, Mirador's set apart. */
 main.doc { width: 100%; }
+.foot-share { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }

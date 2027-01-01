@@ -172,5 +172,22 @@
       out.replaceChildren(V.render(JSON.parse(shared.textContent), cardOptions));
     } catch (e) { /* the claim is in the box; the visitor can press Check */ }
   }
+
+  // "Share Mirador": a link that carries one of six preview pictures.
+  const shareSite = $("share-site");
+  if (shareSite) {
+    shareSite.addEventListener("click", async () => {
+      const cards = ["capitol", "whitehouse", "lincoln", "hello", "camera", "gumball"];
+      const url = `${location.origin}/?card=${cards[Math.floor(Math.random() * cards.length)]}`;
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+        try { await navigator.share({ url }); } catch (e) { /* closed without sharing */ }
+        return;
+      }
+      let ok = true;
+      try { await navigator.clipboard.writeText(url); } catch (e) { ok = false; }
+      shareSite.textContent = ok ? "Link copied" : url;
+      if (ok) setTimeout(() => { shareSite.textContent = "Share Mirador"; }, 2500);
+    });
+  }
   syncButton();
 })();

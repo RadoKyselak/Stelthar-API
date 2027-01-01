@@ -194,6 +194,15 @@ LOOKUP_PER_DAY = _env_int("LOOKUP_PER_DAY", 2000, 1, 100000)
 # Where the site is served from: the address a shared result links back to.
 PUBLIC_BASE_URL = (os.getenv("PUBLIC_BASE_URL") or "https://getmirador.tech").strip().rstrip("/")
 
+# The pictures on shared links (routes/share.py): a shared claim's preview asks
+# "true or false?" and its page has the answer; a link to the site itself shows
+# one of six pictures. "off" returns to previews that state the verdict.
+SHARE_CARDS = (os.getenv("SHARE_CARDS") or "on").strip().lower() not in ("0", "off", "false", "no")
+# Claim pictures per client IP. Link previews for many people are fetched from
+# a few addresses, so this is far above what one person needs.
+PICTURE_PER_MINUTE = _env_int("PICTURE_PER_MINUTE", 120, 1, 10000)
+PICTURE_PER_DAY = _env_int("PICTURE_PER_DAY", 10000, 1, 1000000)
+
 # --- Checking a passage (POST /v2/check) --------------------------------------
 # A pasted paragraph or a page holds several claims; each is checked on its
 # own, on free government data only. Turning MULTI_CLAIM off makes /v2/check
