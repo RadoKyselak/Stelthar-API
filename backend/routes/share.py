@@ -141,7 +141,8 @@ async def claim_picture(claim: str = ""):
         claim = ""
     picture = claim_card.draw(claim) if config.SHARE_CARDS and 0 < len(claim) <= MAX_CLAIM else None
     if picture is None:
-        return RedirectResponse(f"/static/{share_cards.FILES[share_cards.todays()]}", status_code=302)
+        return RedirectResponse(f"/static/{share_cards.FILES[share_cards.any_card()]}", status_code=302,
+                                headers={"Cache-Control": "no-store"})
     return Response(picture, media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
 
 
