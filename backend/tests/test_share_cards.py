@@ -9,7 +9,6 @@ import json
 import re
 import struct
 import zlib
-from datetime import date, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -148,9 +147,10 @@ class TestTheClaimsPicture:
 
 
 class TestTheSitesPictures:
-    def test_they_take_turns_by_day(self):
-        week = [share_cards.todays(date(2027, 1, 1) + timedelta(days=i)) for i in range(6)]
-        assert sorted(week) == sorted(usage.CARDS)
+    def test_a_plain_link_gets_any_of_them_afresh_each_time(self, test_client):
+        """Not one a day: two shares in a row should be able to differ."""
+        seen = {meta(test_client.get("/", headers=MESSAGES).text, "og:image") for _ in range(120)}
+        assert seen == {f"https://getmirador.tech/static/share-{card}.jpg" for card in usage.CARDS}
 
     @pytest.mark.parametrize("card", usage.CARDS)
     def test_a_link_can_name_its_picture(self, test_client, card):
@@ -166,7 +166,7 @@ class TestTheSitesPictures:
     def test_a_name_that_is_not_a_card_is_ignored(self, test_client):
         r = test_client.get("/", params={"card": '"><script>x'}, headers=SAFARI)
         assert "<script>x" not in r.text and meta(r.text, "og:url") == "https://getmirador.tech/"
-        assert meta(r.text, "og:image").endswith(f"/share-{share_cards.todays()}.jpg")
+        assert meta(r.text, "og:image").split("/static/")[1] in share_cards.FILES.values()
 
     def test_the_share_button_offers_every_card(self):
         script = (share._INDEX.parent / "app.js").read_text(encoding="utf-8")

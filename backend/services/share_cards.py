@@ -3,11 +3,12 @@
 An app reads the picture when it draws the preview and never says which one a
 person saw. So a link made with "Share Mirador" names its picture in the
 address (/?card=hello): that link always shows that picture, and a tap on it
-can be counted for it (utils/usage.py). A link without one takes the day's
-picture, so the six take turns.
+can be counted for it (utils/usage.py). A link without one gets any
+of the six, picked afresh each time the page is fetched. An app that keeps a
+link's preview keeps the picture it first got; a named link gets past that.
 """
+import random
 import re
-from datetime import date, datetime, timezone
 from html import escape
 from typing import Optional
 
@@ -25,8 +26,8 @@ ALT = {
 FILES = {card: f"share-{card}.jpg" for card in CARDS}
 
 
-def todays(day: Optional[date] = None) -> str:
-    return CARDS[(day or datetime.now(timezone.utc).date()).toordinal() % len(CARDS)]
+def any_card() -> str:
+    return random.choice(CARDS)
 
 
 def set_meta(html: str, attr: str, name: str, content: str) -> str:
@@ -46,10 +47,10 @@ def set_picture(html: str, address: str, kind: str, alt: str) -> str:
 
 
 def with_card(html: str, card: Optional[str] = None) -> str:
-    """The page with this card as its preview picture (default: the day's)."""
+    """The page with this card as its preview picture (default: any of the six)."""
     import config
     named = card in CARDS
-    card = card if named else todays()
+    card = card if named else any_card()
     html = set_picture(html, f"{config.PUBLIC_BASE_URL}/static/{FILES[card]}", "image/jpeg", ALT[card])
     if named:
         # An app that merges links by og:url would otherwise show another card.
