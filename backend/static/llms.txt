@@ -4,12 +4,12 @@
 
 Project Mirador is an independent, free fact checker. It is not a government service.
 
-- Web: https://factcheckgov.app/
+- Web: https://getmirador.tech/
 - Chrome extension: https://chromewebstore.google.com/detail/project-mirador/anehbncclhojcaihgeoebennaccpeegn
-- About and FAQ: https://factcheckgov.app/about
-- How a claim is judged: https://factcheckgov.app/methodology
-- API for developers: https://factcheckgov.app/developers
-- Privacy: https://factcheckgov.app/privacy
+- About and FAQ: https://getmirador.tech/about
+- How a claim is judged: https://getmirador.tech/methodology
+- API for developers: https://getmirador.tech/developers
+- Privacy: https://getmirador.tech/privacy
 - Source code: https://github.com/RadoKyselak/Stelthar-API
 
 ## How it works

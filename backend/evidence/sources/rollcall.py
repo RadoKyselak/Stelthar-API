@@ -23,7 +23,7 @@ from evidence.sources import SourceUnavailable
 
 _HOUR = 3600
 _WEEK = 7 * 24 * _HOUR
-_UA = "Mozilla/5.0 (compatible; MiradorFactCheck/2; +https://factcheckgov.app)"
+_UA = "Mozilla/5.0 (compatible; MiradorFactCheck/2; +https://getmirador.tech)"
 _SENATE_VOTE = re.compile(r"^https://www\.senate\.gov/legislative/LIS/roll_call_votes/vote(\d{3})(\d)/"
                           r"vote_\d{3}_\d_(\d{5})\.xml$")
 _HOUSE_VOTE = re.compile(r"^https://clerk\.house\.gov/evs/(\d{4})/roll(\d{1,4})\.xml$")

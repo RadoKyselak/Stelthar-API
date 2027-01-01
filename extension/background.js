@@ -1,3 +1,5 @@
+// Vercel's own address, not getmirador.tech: an installed extension must keep
+// working even if a domain lapses, as factcheckgov.app did in 2026.
 const API = "https://stelthar-api.vercel.app";
 // A passage, each claim in it answered on its own. One claim gets the full
 // check; several are checked on free official data.
