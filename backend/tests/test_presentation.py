@@ -24,6 +24,9 @@ TEXAS = "LAUST480000000000003"
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(cache_mod, "_CACHE_DIR", tmp_path / "cache")
+    # The copied text that states the verdict. With SHARE_CARDS on, a claim whose
+    # preview asks is copied as a question: tests/test_share_cards.py.
+    monkeypatch.setattr(config, "SHARE_CARDS", False)
 
 
 def fake_bls(table):

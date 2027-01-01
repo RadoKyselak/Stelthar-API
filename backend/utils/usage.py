@@ -16,6 +16,8 @@ names a kind of check and nothing about it:
     verdict:<key>    how each claim came out (supported, contradicted, ...)
     lookup           a figure looked up
     share            a shared check's page opened
+    tap:claim        a shared claim opened in a web browser (not by a preview's fetcher)
+    tap:<card>       a link to the site opened in a web browser, by the picture it carried
     mcp:<tool>       an assistant's tool call
     ai_calls, ai_spend_micro   paid model calls and their cost in millionths of a dollar
 
@@ -47,6 +49,7 @@ _KEEP_DAYS = 400 * 24 * 3600
 _FOREVER = 10 * 365 * 24 * 3600
 KINDS = ("claim", "passage", "page", "claims", "lookup", "share", "ai_calls", "ai_spend_micro")
 VERDICT_KEYS = ("supported", "mostly-accurate", "contradicted", "misleading", "no-verdict", "unavailable")
+CARDS = ("capitol", "whitehouse", "lincoln", "hello", "camera", "gumball")    # services/share_cards.py
 MCP_TOOLS = ("check_text", "check_page", "check_claim", "find_figure")
 
 
@@ -95,7 +98,18 @@ def where(request) -> str:
     return f"{cc}:{client}"
 
 
-_BOT = re.compile(r"bot|crawl|spider|slurp|headless|python|curl|wget|httpx|axios|node-fetch|go-http", re.I)
+_BOT = re.compile(r"bot|crawl|spider|slurp|facebookexternalhit|preview|embed|headless|python|curl|wget|httpx|axios|node-fetch|go-http", re.I)
+
+
+async def count_tap(request, card: str) -> None:
+    """A shared link opened by a person: `card` is "claim" or one of CARDS.
+
+    Apps fetch a link to draw its preview; those are not taps, so only a web
+    browser's request counts. Like every count, it holds nothing else."""
+    if getattr(request, "method", "") != "GET" or (card != "claim" and card not in CARDS):
+        return
+    if where(request).endswith(":browser"):
+        await count(f"tap:{card}")
 
 
 async def count_where(request) -> None:
@@ -121,7 +135,8 @@ def _by_country(fields: Dict[str, int]) -> Dict[str, Dict[str, int]]:
 
 
 def _all_kinds() -> List[str]:
-    return list(KINDS) + [f"verdict:{k}" for k in VERDICT_KEYS] + [f"mcp:{t}" for t in MCP_TOOLS]
+    return (list(KINDS) + [f"verdict:{k}" for k in VERDICT_KEYS] + [f"mcp:{t}" for t in MCP_TOOLS]
+            + [f"tap:{c}" for c in ("claim",) + CARDS])
 
 
 async def report(days: int = 30) -> Dict[str, object]:

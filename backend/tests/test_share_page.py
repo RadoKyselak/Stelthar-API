@@ -18,6 +18,14 @@ HTML = {"accept": "text/html"}
 
 
 @pytest.fixture(autouse=True)
+def verdict_first(monkeypatch):
+    """These cover previews that state the verdict (SHARE_CARDS off). The
+    question and the pictures are in test_share_cards.py."""
+    import config
+    monkeypatch.setattr(config, "SHARE_CARDS", False)
+
+
+@pytest.fixture(autouse=True)
 def fresh_counters():
     from utils import spend_guard
     spend_guard._reset_for_tests()
